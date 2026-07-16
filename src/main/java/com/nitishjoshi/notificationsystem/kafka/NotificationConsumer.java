@@ -18,7 +18,7 @@ public class NotificationConsumer {
     private final ChannelRouter channelRouter;
 
     public NotificationConsumer(NotificationRepository notificationRepository,
-                                ChannelRouter channelRouter) {
+            ChannelRouter channelRouter) {
         this.notificationRepository = notificationRepository;
         this.channelRouter = channelRouter;
     }
@@ -31,7 +31,18 @@ public class NotificationConsumer {
         Notification notification = notificationRepository.findById(notificationId)
                 .orElseThrow(() -> new RuntimeException("Notification not found: " + notificationId));
 
-        channelRouter.route(notification);
+        if (notification.getStatus() == NotificationStatus.SENT) {
+            log.info("Notification id {} already SENT, skipping duplicate", notificationId);
+            return;
+        }
+
+        try {
+            channelRouter.route(notification);
+        } catch (Exception e) {
+            notification.setRetryCount(notification.getRetryCount() + 1);
+            notificationRepository.save(notification);
+            throw e;
+        }
 
         notification.setStatus(NotificationStatus.SENT);
         notificationRepository.save(notification);
