@@ -1,0 +1,42 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+
+      - name: Run tests
+        shell: bash
+        run: sh mvnw -B test | tee build.log
+
+      # Turns each failed test, or a build error, into an annotation on the run.
+      - name: Report failures
+        if: failure()
+        run: |
+          python3 - <<'EOF'
+          import glob, xml.etree.ElementTree as ET
+
+          def annotate(title, text):
+              text = text[:900].replace("%", "%25").replace("\r", "").replace("\n", "%0A")
+              print(f"::error title={title}::{text}")
+
+          reports = glob.glob("target/surefire-reports/TEST-*.xml")
+          for path in reports:
+              for case in ET.parse(path).getroot().iter("testcase"):
+                  for bad in case.findall("failure") + case.findall("error"):
+                      annotate(case.get("name"), (bad.get("message") or "") + "%0A" + (bad.text or ""))
+          if not reports:
+              errors = [line for line in open("build.log") if "[ERROR]" in line]
+              annotate("Build failed", "".join(errors[:25]))
+          EOF
