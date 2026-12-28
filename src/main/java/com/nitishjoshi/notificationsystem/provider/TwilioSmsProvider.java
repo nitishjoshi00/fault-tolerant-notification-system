@@ -17,14 +17,16 @@ import java.util.Map;
 @ConditionalOnProperty(name = "app.provider.sms", havingValue = "twilio")
 public class TwilioSmsProvider implements ChannelProvider {
 
-    private final RestClient http = ProviderHttp.client("https://api.twilio.com");
+    private final RestClient http;
     private final String accountSid;
     private final String authToken;
     private final String from;
 
-    public TwilioSmsProvider(@Value("${app.twilio.account-sid}") String accountSid,
+    public TwilioSmsProvider(@Value("${app.twilio.url}") String url,
+            @Value("${app.twilio.account-sid}") String accountSid,
             @Value("${app.twilio.auth-token}") String authToken,
             @Value("${app.twilio.from}") String from) {
+        this.http = ProviderHttp.client(url);
         this.accountSid = accountSid;
         this.authToken = authToken;
         this.from = from;

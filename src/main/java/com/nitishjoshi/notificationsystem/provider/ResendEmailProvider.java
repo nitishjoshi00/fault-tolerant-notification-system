@@ -15,11 +15,13 @@ import java.util.Map;
 @ConditionalOnProperty(name = "app.provider.email", havingValue = "resend")
 public class ResendEmailProvider implements ChannelProvider {
 
-    private final RestClient http = ProviderHttp.client("https://api.resend.com");
+    private final RestClient http;
     private final String apiKey;
     private final String from;
 
-    public ResendEmailProvider(@Value("${app.resend.api-key}") String apiKey, @Value("${app.resend.from}") String from) {
+    public ResendEmailProvider(@Value("${app.resend.url}") String url, @Value("${app.resend.api-key}") String apiKey,
+            @Value("${app.resend.from}") String from) {
+        this.http = ProviderHttp.client(url);
         this.apiKey = apiKey;
         this.from = from;
     }

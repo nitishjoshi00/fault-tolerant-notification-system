@@ -83,6 +83,14 @@ public interface NotificationRepository extends JpaRepository<Notification, UUID
     @Query(nativeQuery = true, value = "select * from notifications order by created_at desc limit :max")
     List<Notification> findNewest(int max);
 
+    /** The outbox and the log of tries go with it, see "on delete cascade" in the tables. */
+    @Transactional
+    @Modifying(clearAutomatically = true)
+    @Query(nativeQuery = true, value = """
+            delete from notifications where created_at < now() - make_interval(days => :days)
+            """)
+    int deleteOlderThan(int days);
+
     interface StatusCount {
         String getChannel();
 

@@ -1,0 +1,152 @@
+package com.nitishjoshi.notificationsystem.provider;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.sun.net.httpserver.Headers;
+import com.sun.net.httpserver.HttpServer;
+import com.nitishjoshi.notificationsystem.model.Notification;
+import com.nitishjoshi.notificationsystem.model.NotificationChannel;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.math.BigInteger;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.security.KeyPair;
+import java.security.KeyPairGenerator;
+import java.security.interfaces.ECPrivateKey;
+import java.security.interfaces.ECPublicKey;
+import java.security.spec.ECGenParameterSpec;
+import java.util.Base64;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/** What we really put on the wire for Resend, Twilio and the browsers' push services, caught by a small local server. */
+class ProvidersTest {
+
+    private HttpServer server;
+    private volatile int answer = 200;
+    private volatile String path;
+    private volatile Headers headers;
+    private volatile byte[] body;
+
+    @BeforeEach
+    void start() throws IOException {
+        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/", exchange -> {
+            path = exchange.getRequestURI().getPath();
+            headers = exchange.getRequestHeaders();
+            body = exchange.getRequestBody().readAllBytes();
+            byte[] json = "{\"id\":\"resend-1\",\"sid\":\"SM1\"}".getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(answer, json.length);
+            exchange.getResponseBody().write(json);
+            exchange.close();
+        });
+        server.start();
+    }
+
+    @AfterEach
+    void stop() {
+        server.stop(0);
+    }
+
+    @Test
+    void emailGoesToResendWithTheNotificationIdAsIdempotencyKey() throws IOException {
+        Notification n = notification(NotificationChannel.EMAIL, "sam@example.com");
+
+        assertThat(new ResendEmailProvider(url(), "re_test", "kitchen@example.com").send(n)).isEqualTo("resend-1");
+
+        assertThat(path).isEqualTo("/emails");
+        assertThat(headers.getFirst("Authorization")).isEqualTo("Bearer re_test");
+        assertThat(headers.getFirst("Idempotency-Key")).isEqualTo(n.getId().toString());
+        JsonNode sent = new ObjectMapper().readTree(body);
+        assertThat(sent.path("to").get(0).asText()).isEqualTo("sam@example.com");
+        assertThat(sent.path("text").asText()).isEqualTo("Your order is ready");
+    }
+
+    @Test
+    void textGoesToTwilioAsAForm() {
+        assertThat(new TwilioSmsProvider(url(), "AC1", "secret", "+15005550006")
+                .send(notification(NotificationChannel.SMS, "+353871234567"))).isEqualTo("SM1");
+
+        assertThat(path).isEqualTo("/2010-04-01/Accounts/AC1/Messages.json");
+        assertThat(headers.getFirst("Authorization")).startsWith("Basic ");
+        assertThat(new String(body, StandardCharsets.UTF_8)).contains("To=%2B353871234567").contains("Body=Your+order+is+ready");
+    }
+
+    @Test
+    void pushIsEncryptedForTheBrowser() throws Exception {
+        KeyPair ours = p256();
+        KeyPair browser = p256();
+        String subscription = "{\"endpoint\":\"%s/push/1\",\"keys\":{\"p256dh\":\"%s\",\"auth\":\"%s\"}}"
+                .formatted(url(), publicKey(browser), base64(new byte[16]));
+        WebPushProvider push = new WebPushProvider(new ObjectMapper(), publicKey(ours), privateKey(ours), "mailto:me@example.com");
+
+        push.send(notification(NotificationChannel.PUSH, subscription));
+
+        assertThat(path).isEqualTo("/push/1");
+        assertThat(headers.getFirst("Content-Encoding")).isEqualTo("aes128gcm");
+        assertThat(headers.getFirst("Authorization")).isNotBlank();
+        assertThat(new String(body, StandardCharsets.ISO_8859_1)).doesNotContain("Your order is ready");
+    }
+
+    @Test
+    void onlyFailuresThatTimeCanFixAreRetried() {
+        ResendEmailProvider email = new ResendEmailProvider(url(), "re_test", "kitchen@example.com");
+        Notification n = notification(NotificationChannel.EMAIL, "sam@example.com");
+
+        answer = 503;
+        assertThatThrownBy(() -> email.send(n)).isInstanceOf(RetryableDeliveryException.class);
+        answer = 429;
+        assertThatThrownBy(() -> email.send(n)).isInstanceOf(RetryableDeliveryException.class);
+        answer = 422;
+        assertThatThrownBy(() -> email.send(n)).isInstanceOf(PermanentDeliveryException.class);
+        server.stop(0);
+        assertThatThrownBy(() -> email.send(n)).isInstanceOf(RetryableDeliveryException.class);
+    }
+
+    private String url() {
+        return "http://127.0.0.1:" + server.getAddress().getPort();
+    }
+
+    private static Notification notification(NotificationChannel channel, String recipient) {
+        return Notification.builder().id(UUID.randomUUID()).channel(channel).recipient(recipient)
+                .content("Your order is ready").build();
+    }
+
+    private static KeyPair p256() throws Exception {
+        KeyPairGenerator generator = KeyPairGenerator.getInstance("EC");
+        generator.initialize(new ECGenParameterSpec("secp256r1"));
+        return generator.generateKeyPair();
+    }
+
+    private static String publicKey(KeyPair pair) {
+        ECPublicKey key = (ECPublicKey) pair.getPublic();
+        byte[] point = new byte[65];
+        point[0] = 4;
+        System.arraycopy(bytes32(key.getW().getAffineX()), 0, point, 1, 32);
+        System.arraycopy(bytes32(key.getW().getAffineY()), 0, point, 33, 32);
+        return base64(point);
+    }
+
+    private static String privateKey(KeyPair pair) {
+        return base64(bytes32(((ECPrivateKey) pair.getPrivate()).getS()));
+    }
+
+    private static byte[] bytes32(BigInteger number) {
+        byte[] raw = number.toByteArray();
+        byte[] out = new byte[32];
+        int from = Math.max(0, raw.length - 32);
+        System.arraycopy(raw, from, out, 32 - (raw.length - from), raw.length - from);
+        return out;
+    }
+
+    private static String base64(byte[] bytes) {
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
+}

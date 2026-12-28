@@ -4,6 +4,7 @@ COPY .mvn .mvn
 COPY mvnw pom.xml ./
 RUN sh mvnw -B -q dependency:go-offline
 COPY src src
+COPY web web
 RUN sh mvnw -B -q package -DskipTests
 
 FROM eclipse-temurin:17-jre

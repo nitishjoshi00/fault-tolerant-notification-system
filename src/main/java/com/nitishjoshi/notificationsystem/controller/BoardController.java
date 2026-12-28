@@ -31,12 +31,20 @@ public class BoardController {
 
     @GetMapping("/board")
     public Board board() {
+        return new Board(channels(), List.of());
+    }
+
+    @GetMapping("/admin/board")
+    public Board fullBoard() {
+        return new Board(channels(), notifications.findNewest(30).stream()
+                .map(n -> NotificationView.of(n, List.of())).toList());
+    }
+
+    private List<ChannelState> channels() {
         List<StatusCount> counts = notifications.countByChannelAndStatus();
-        List<ChannelState> channels = Arrays.stream(NotificationChannel.values())
+        return Arrays.stream(NotificationChannel.values())
                 .map(c -> new ChannelState(c.name(), switches.isUp(c), breakers.state(c), countsOf(counts, c)))
                 .toList();
-        return new Board(channels, notifications.findNewest(30).stream()
-                .map(n -> NotificationView.of(n, List.of())).toList());
     }
 
     private static Map<String, Long> countsOf(List<StatusCount> counts, NotificationChannel channel) {

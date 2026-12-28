@@ -8,6 +8,7 @@ import com.nitishjoshi.notificationsystem.repository.NotificationRepository;
 import com.nitishjoshi.notificationsystem.service.NotificationService;
 import com.nitishjoshi.notificationsystem.service.RecipientRules;
 import com.nitishjoshi.notificationsystem.service.UsageLimits;
+import com.nitishjoshi.notificationsystem.service.Verifications;
 import jakarta.validation.Valid;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.ResponseEntity;
@@ -17,6 +18,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -32,20 +34,24 @@ public class NotificationController {
     private final DeliveryAttemptRepository attempts;
     private final RecipientRules recipientRules;
     private final UsageLimits usageLimits;
+    private final Verifications verifications;
 
     public NotificationController(NotificationService service, NotificationRepository notifications,
-            DeliveryAttemptRepository attempts, RecipientRules recipientRules, UsageLimits usageLimits) {
+            DeliveryAttemptRepository attempts, RecipientRules recipientRules, UsageLimits usageLimits,
+            Verifications verifications) {
         this.service = service;
         this.notifications = notifications;
         this.attempts = attempts;
         this.recipientRules = recipientRules;
         this.usageLimits = usageLimits;
+        this.verifications = verifications;
     }
 
     /** 202 Accepted: "we have it", not "it has arrived". */
     @PostMapping
     public ResponseEntity<NotificationView> create(@Valid @RequestBody NotificationRequest request,
-            @RequestHeader(name = "Idempotency-Key", required = false) String key) {
+            @RequestHeader(name = "Idempotency-Key", required = false) String key,
+            @RequestHeader(name = "X-Recipient-Token", required = false) String token) {
         if (key != null && (key.isBlank() || key.length() > 80)) {
             throw new IllegalArgumentException("The Idempotency-Key must have 1 to 80 characters");
         }
@@ -57,6 +63,7 @@ public class NotificationController {
         if (problem != null) {
             throw new IllegalArgumentException(problem);
         }
+        verifications.require(request.channel(), request.recipient(), token);
         usageLimits.check(request.channel(), request.recipient());
         try {
             return accepted(service.accept(request, key));
@@ -64,6 +71,16 @@ public class NotificationController {
             // The same request arrived twice at the same moment and the other one won. Answer with that one.
             return accepted(service.findByIdempotencyKey(key).orElseThrow(() -> e));
         }
+    }
+
+    /** Several at once, so a page can follow all of its own messages with one call. */
+    @GetMapping
+    public List<NotificationView> several(@RequestParam List<UUID> ids) {
+        if (ids.size() > 30) {
+            throw new IllegalArgumentException("Ask for 30 at most");
+        }
+        return notifications.findAllById(ids).stream()
+                .map(n -> NotificationView.of(n, attempts.findByNotificationIdOrderById(n.getId()))).toList();
     }
 
     @GetMapping("/{id}")
