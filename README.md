@@ -73,9 +73,9 @@ Also set `LIMITS_ENABLED=true`. It allows 3 messages a day per person and 50 tex
 
 ## The front end
 
-`web/` is a plain HTML page that tells the story of one Friday night and then lets you run the kitchen. Open it with any static server, for example `python3 -m http.server 5173 -d web`.
+`web/` is a plain HTML page. At the top a computer, a phone and a tablet receive demo messages, and each service can be broken. Below that it tells the story of one Friday night and lets you run the kitchen. Open it with any static server, for example `python3 -m http.server 5173 -d web`.
 
-By itself it runs a copy of the rules in the browser (`web/kitchen.js`) and sends nothing. To use the real service, put its address in `<meta name="api" content="http://localhost:8080">` in `web/index.html`. Switching ovens and putting orders back need the admin key, and the page has no way to enter one yet.
+By itself it runs a copy of the rules in the browser (`web/kitchen.js`) and sends nothing. The three devices always stay in demo mode. To run the kitchen on the real service, put its address in `<meta name="api" content="http://localhost:8080">` in `web/index.html`. Switching ovens and putting orders back need the admin key, and the page has no way to enter one yet.
 
 ## API
 

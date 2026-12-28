@@ -108,7 +108,7 @@
   const reactions = () => { for (const e of k.drain()) { const c = e.channel || (e.order && e.order.channel); if (e.type === 'died') { stage.feel(c, 'oh', 1.8); stage.smoke(c); } if (e.type === 'lit') { stage.feel(c, 'cheer', 1.3); stage.sparks(c); } if (e.type === 'sent' && Math.random() < .5) stage.sparks(c); } };
   const frame = now => {
     requestAnimationFrame(frame); const dt = Math.min(100, now - before); before = now; if (document.hidden) return;
-    const inView = night.getBoundingClientRect().bottom > 0; if (k !== own || !own.simulated || inView || own.counts().moving) k.tick(dt); if (k === story) for (let i = 0; i < timers.length; i++) if (timers[i].at <= story.now) { const [q] = timers.splice(i--, 1); q.f(); }
+    const nr = night.getBoundingClientRect(), inView = nr.bottom > 0 && nr.top < innerHeight; if (k !== own || !own.simulated || inView || own.counts().moving) k.tick(dt); if (k === story) for (let i = 0; i < timers.length; i++) if (timers[i].at <= story.now) { const [q] = timers.splice(i--, 1); q.f(); }
     if ((slow += dt) > 90) { slow = 0; if (k === own || !inView) { drawTable(); receipt($('#screen .slip'), picked || own.orders[own.orders.length - 1]); receipt($('.pin .slip'), last); } if (noteAt && performance.now() - noteAt > 7000 && !note.classList.contains('bad')) { noteAt = 0; note.textContent = HINT; } }
     if (!inView) return; reactions();
     const sig = CHANNELS.map(c => +k.ovens[c].up).join(); if (sig !== ovensSeen) { ovensSeen = sig; for (const c of CHANNELS) { const d = $(`.dead[data-c=${c}]`); if (!k.ovens[c].up && !d.src) d.src = 'kitchen-off.webp'; d.classList.toggle('on', !k.ovens[c].up); $(`.oven[data-c=${c}]`).setAttribute('aria-pressed', k.ovens[c].up); } }

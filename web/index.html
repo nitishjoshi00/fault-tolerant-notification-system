@@ -4,28 +4,51 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Friday night at the pizza shop</title>
-<meta name="claude:search" content="A notification system told as a pizza kitchen at night. Three ovens stand for email, text and push. Scrolling follows one Friday night: an order is written down, goes on the rail, the oven dies, and the ticket ends up on a tray and comes back. Then the visitor runs the kitchen, sends orders, switches ovens off and reads the receipt of every try. Portfolio project with Kafka, Spring Boot and Postgres.">
-<meta name="description" content="A notification system on Kafka, told as a pizza shop on a Friday night. Switch an oven off and see that no order gets lost.">
+<meta name="claude:search" content="Try-it page for a notification system. A computer, a phone and a tablet stand on a kitchen counter: send a test email, text or push with demo details and watch it arrive, or break a service and see the retries. Below, the same system is told as a pizza kitchen on a Friday night with three ovens, and the visitor can run it. Portfolio project with Kafka, Spring Boot and Postgres.">
+<meta name="description" content="Send a test email, text or push and watch it arrive. Then break a service and see that no message gets lost.">
 <meta name="theme-color" content="#071d19">
 <meta name="api" content="">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M3 7q13-7 26 0L16 30z' fill='%23f5c04a'/%3E%3Cpath d='M2 8q14-8 28 0l-2 3q-12-6-24 0z' fill='%23c9732e'/%3E%3Ccircle cx='12' cy='14' r='2.6' fill='%23c93224'/%3E%3Ccircle cx='19' cy='17' r='2.6' fill='%23c93224'/%3E%3C/svg%3E">
-<link rel="preload" as="image" href="kitchen-on.webp">
+<link rel="preload" as="image" href="counter.webp">
 <link rel="stylesheet" href="style.css">
 <script>document.documentElement.classList.add('js')</script>
 </head>
 <body>
 <header class="top">
-  <a class="name" href="#night">Nitish's kitchen</a>
-  <nav aria-label="Main"><a href="#shift">Your shift</a><a href="#screen">Order screen</a><a href="https://github.com/nitishjoshi00/fault-tolerant-notification-system">Code</a></nav>
+  <a class="name" href="#try">Nitish's kitchen</a>
+  <nav aria-label="Main"><a href="#try">Try it</a><a href="#night">How it works</a><a href="https://github.com/nitishjoshi00/fault-tolerant-notification-system">Code</a></nav>
 </header>
 <main>
+<section id="try">
+  <div class="ask">
+    <h1>Send a test message. Watch it arrive.</h1>
+    <p>Pick a device and press its button. The names and numbers are made up, so nothing leaves this page. The real one will look the same, with your own email and phone.</p>
+    <div class="write"><label for="words">Your message</label><input id="words" maxlength="80" autocomplete="off" value="Your pizza is ready to collect."><button type="button" class="btn hot" id="all">Send to all three</button></div>
+  </div>
+  <div class="desk">
+    <div class="pick" role="group" aria-label="Which device"><button type="button" data-c="EMAIL" aria-pressed="true">Computer</button><button type="button" data-c="SMS" aria-pressed="false">Phone</button><button type="button" data-c="PUSH" aria-pressed="false">Tablet</button></div>
+    <article class="dev pickd" data-c="EMAIL">
+      <div class="body laptop"><img src="laptop.webp" alt="" width="1300" height="988"><div class="scr mail"><header><b>Inbox</b><span class="cnt">0 new</span></header><div class="list"><p class="none">No mail yet. Press "Send email".</p></div></div></div>
+      <div class="ctl"><h2>Computer</h2><label class="hide" for="a-email">Test email address</label><input id="a-email" value="sam@example.com" autocomplete="off" inputmode="email" maxlength="60"><button type="button" class="btn hot send">Send email</button><ol class="steps"><li>Saved</li><li>In line</li><li>Sending</li><li>Arrived</li></ol><p class="now" role="status">Ready.</p><button type="button" class="cut" aria-pressed="false">Break the email service</button></div>
+    </article>
+    <article class="dev" data-c="SMS">
+      <div class="body phone"><img src="phone.webp" alt="" width="620" height="880"><div class="scr text"><header><i>19:42</i><b>Kitchen</b></header><div class="list"><p class="none">No texts yet.</p></div></div></div>
+      <div class="ctl"><h2>Phone</h2><label class="hide" for="a-sms">Test mobile number</label><input id="a-sms" value="+353870000114" autocomplete="off" inputmode="tel" maxlength="16"><button type="button" class="btn hot send">Send text</button><ol class="steps"><li>Saved</li><li>In line</li><li>Sending</li><li>Arrived</li></ol><p class="now" role="status">Ready.</p><button type="button" class="cut" aria-pressed="false">Break the text service</button></div>
+    </article>
+    <article class="dev" data-c="PUSH">
+      <div class="body tablet"><img src="tablet.webp" alt="" width="1140" height="828"><div class="scr push"><time>19:42</time><small>Monday 28 December</small><div class="list"></div></div></div>
+      <div class="ctl"><h2>Tablet</h2><label class="hide" for="a-push">Test device</label><input id="a-push" value="Sam's tablet" readonly><button type="button" class="btn hot send">Send push</button><ol class="steps"><li>Saved</li><li>In line</li><li>Sending</li><li>Arrived</li></ol><p class="now" role="status">Ready.</p><button type="button" class="cut" aria-pressed="false">Break the push service</button></div>
+    </article>
+  </div>
+  <p class="more"><a href="#night">See what happens in between</a></p>
+</section>
 <section id="night" aria-label="The story of one Friday night">
   <div class="pin">
     <div class="says">
       <article class="beat on" data-time="19:00">
-        <h1>Friday night, and the oven just died.</h1>
-        <p>This is my notification system, told as a pizza shop. The ovens are email, text and push. One can go out in the middle of the rush, and still no order gets lost.</p>
-        <p class="go"><a class="btn hot" href="#shift">Run the kitchen</a><a class="btn" href="https://github.com/nitishjoshi00/fault-tolerant-notification-system">Read the code</a></p>
+        <h2>Friday night, and the oven just died.</h2>
+        <p>Here is what happened between your click and the screen, told as a pizza shop. Every message is an order. The three ovens are email, text and push.</p>
+        <p class="go"><a class="btn hot" href="#shift">Skip to the kitchen</a><a class="btn" href="https://github.com/nitishjoshi00/fault-tolerant-notification-system">Read the code</a></p>
       </article>
       <article class="beat" data-time="19:02">
         <h2>The phone rings. Write it down first.</h2>
@@ -76,7 +99,7 @@
     <div class="clock" aria-hidden="true"><svg viewBox="-50 -50 100 100"><circle r="47" class="rim"/><circle r="41" class="face"/><g class="ticks"></g><path class="h" d="M0 6V-22"/><path class="m" d="M0 8V-33"/><circle r="3.4" class="pin-c"/></svg><span></span></div>
     <div class="slip" aria-live="off"><p class="empty">Send an order and its receipt prints here.</p></div>
     <div id="stage">
-      <div class="room"><img class="lit" src="kitchen-on.webp" alt="A pizza kitchen at night: green tiles, three ovens marked Email, Text and Push, a counter with a red telephone, and a door open to the street." width="3000" height="1500">
+      <div class="room"><img class="lit" loading="lazy" src="kitchen-on.webp" alt="A pizza kitchen at night: green tiles, three ovens marked Email, Text and Push, a counter with a red telephone, and a door open to the street." width="3000" height="1500">
         <img class="dead" data-c="EMAIL" alt="" width="3000" height="1500"><img class="dead" data-c="SMS" alt="" width="3000" height="1500"><img class="dead" data-c="PUSH" alt="" width="3000" height="1500">
         <canvas id="life" aria-hidden="true"></canvas>
         <button class="oven" data-c="EMAIL" aria-pressed="true">Email oven</button><button class="oven" data-c="SMS" aria-pressed="true">Text oven</button><button class="oven" data-c="PUSH" aria-pressed="true">Push oven</button>
@@ -114,6 +137,6 @@
 </section>
 </main>
 <footer><p>Made by Nitish Joshi in Ireland.</p></footer>
-<script src="kitchen.js"></script><script src="http.js"></script><script src="chef-frames.js"></script><script src="stage.js"></script><script src="app.js"></script>
+<script src="kitchen.js"></script><script src="http.js"></script><script src="chef-frames.js"></script><script src="try.js"></script><script src="stage.js"></script><script src="app.js"></script>
 </body>
 </html>
