@@ -31,3 +31,7 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Keys never go into git ###
+.env
+e2e/pictures/

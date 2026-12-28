@@ -7,7 +7,7 @@
 <meta name="claude:search" content="Try-it page for a notification system. A computer, a phone and a tablet stand on a kitchen counter: send a test email, text or push with demo details and watch it arrive, or break a service and see the retries. Below, the same system is told as a pizza kitchen on a Friday night with three ovens, and the visitor can run it. Portfolio project with Kafka, Spring Boot and Postgres.">
 <meta name="description" content="Send a test email, text or push and watch it arrive. Then break a service and see that no message gets lost.">
 <meta name="theme-color" content="#071d19">
-<meta name="api" content="">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M3 7q13-7 26 0L16 30z' fill='%23f5c04a'/%3E%3Cpath d='M2 8q14-8 28 0l-2 3q-12-6-24 0z' fill='%23c9732e'/%3E%3Ccircle cx='12' cy='14' r='2.6' fill='%23c93224'/%3E%3Ccircle cx='19' cy='17' r='2.6' fill='%23c93224'/%3E%3C/svg%3E">
 <link rel="preload" as="image" href="counter.webp">
 <link rel="stylesheet" href="style.css">
@@ -22,7 +22,7 @@
 <section id="try">
   <div class="ask">
     <h1>Send a test message. Watch it arrive.</h1>
-    <p>Pick a device and press its button. The names and numbers are made up, so nothing leaves this page. The real one will look the same, with your own email and phone.</p>
+    <div class="how"><div class="mode" role="group" aria-label="Practice or real"><button type="button" data-m="practice" aria-pressed="true">Practice</button><button type="button" data-m="real" aria-pressed="false" disabled>For real</button></div><p id="explain" role="status">Pick a device and press its button. The names and numbers are made up, so nothing leaves this page.</p></div>
     <div class="write"><label for="words">Your message</label><input id="words" maxlength="80" autocomplete="off" value="Your pizza is ready to collect."><button type="button" class="btn hot" id="all">Send to all three</button></div>
   </div>
   <div class="desk">
@@ -136,7 +136,7 @@
   </div>
 </section>
 </main>
-<footer><p>Made by Nitish Joshi in Ireland.</p></footer>
-<script src="kitchen.js"></script><script src="http.js"></script><script src="chef-frames.js"></script><script src="try.js"></script><script src="stage.js"></script><script src="app.js"></script>
+<footer><p>Made by Nitish Joshi in Ireland. Real messages and addresses are deleted after 7 days.</p></footer>
+<script src="kitchen.js"></script><script src="chef-frames.js"></script><script src="real.js"></script><script src="try.js"></script><script src="stage.js"></script><script src="app.js"></script>
 </body>
 </html>

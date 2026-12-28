@@ -1,10 +1,10 @@
 /* Puts it together: the tickets on the wall, the story while you scroll, and your shift at the end. */
 (() => {
-  const { Kitchen, HttpKitchen, Stage, CHANNELS, OVEN_X, problem } = window.Pizza;
+  const { Kitchen, Stage, CHANNELS, OVEN_X, problem } = window.Pizza;
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
-  const api = $('meta[name=api]').content, still = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
   const root = document.documentElement, room = $('.room'), wall = $('#tickets'), NAME = { EMAIL: 'Email', SMS: 'Text', PUSH: 'Push' };
-  const story = new Kitchen(), own = api ? new HttpKitchen(api) : new Kitchen(); let k = story; own.count = 500;
+  const story = new Kitchen(), own = new Kitchen(); let k = story; own.count = 500;
   const stage = new Stage($('#life'), k);
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
@@ -70,7 +70,7 @@
 
   /* ---------- your shift ---------- */
   const form = $('#order'), to = $('#to'), note = $('#note'), kept = { EMAIL: '', SMS: '', PUSH: '' }; let channel = 'EMAIL', last = null, lastKey = null, noteAt = 0;
-  const HINT = own.simulated ? 'This preview runs in your browser. Nothing is really sent.' : 'You get a real message. Three a day at most.';
+  const HINT = 'This kitchen runs in your browser. Nothing is really sent.';
   const tell = (t, bad) => { note.textContent = t; note.classList.toggle('bad', !!bad); noteAt = performance.now(); };
   const setChannel = c => { kept[channel] = to.value; channel = c; $('#to-label').textContent = { EMAIL: 'Email address', SMS: 'Irish mobile number', PUSH: 'This browser' }[c]; to.placeholder = { EMAIL: 'sam@example.com', SMS: '+353871234567', PUSH: '' }[c]; to.inputMode = { EMAIL: 'email', SMS: 'tel', PUSH: 'none' }[c]; to.readOnly = c === 'PUSH'; to.value = c === 'PUSH' ? 'This browser' : kept[c]; tell(HINT); };
   $$('input[name=channel]').forEach(r => r.addEventListener('change', () => setChannel(r.value))); setChannel($('input[name=channel]:checked').value);

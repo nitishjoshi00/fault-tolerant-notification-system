@@ -1,6 +1,6 @@
 /* The rules of the kitchen, running in the browser. They copy the Java service one to one:
    DeliveryService (claim, send, write down), WithRetries (2 s, 4 s, 8 s), Breakers and NotificationService.
-   HttpKitchen in http.js has the same methods and talks to the real API instead. */
+   RealKitchen in real.js looks the same from outside and talks to the real service. */
 window.Pizza = window.Pizza || {};
 (() => {
   const CHANNELS = ['EMAIL', 'SMS', 'PUSH'], WAITS = [2000, 4000, 8000], CLAIM = 10000, COOK = 950, RELAY = 550;
