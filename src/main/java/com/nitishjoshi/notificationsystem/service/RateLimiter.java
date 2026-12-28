@@ -18,7 +18,6 @@ import java.util.List;
 public class RateLimiter {
 
     private static final Logger log = LoggerFactory.getLogger(RateLimiter.class);
-    private static final long LONGEST_WAIT_MS = 3_000;
 
     private final StringRedisTemplate redis;
     private final Environment settings;
@@ -30,24 +29,21 @@ public class RateLimiter {
         this.settings = settings;
     }
 
-    /** Waits a moment for a free slot. If there is none in 3 seconds, the message goes to a retry topic instead. */
+    /**
+     * Waits until it is this message's turn, however long the line is. Waiting is not a failure, so nothing
+     * is thrown and no try is used up. The line can't grow without end: only consumer threads stand in it,
+     * and each of them holds one message.
+     */
     public void waitForTurn(NotificationChannel channel) {
-        long waited = 0;
-        while (true) {
-            long wait = take(channel);
-            if (wait == 0) {
-                return;
-            }
-            if (waited + wait > LONGEST_WAIT_MS) {
-                throw new RetryableDeliveryException("Over the rate limit for " + channel);
-            }
-            try {
-                Thread.sleep(wait);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                throw new RetryableDeliveryException("Interrupted while waiting for a slot");
-            }
-            waited += wait;
+        long wait = take(channel);
+        if (wait == 0) {
+            return;
+        }
+        try {
+            Thread.sleep(wait);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new RetryableDeliveryException("Interrupted while waiting for a slot");
         }
     }
 

@@ -1,12 +1,14 @@
 package com.nitishjoshi.notificationsystem;
 
 import com.nitishjoshi.notificationsystem.model.Notification;
+import com.nitishjoshi.notificationsystem.model.NotificationChannel;
 import com.nitishjoshi.notificationsystem.model.NotificationStatus;
 import com.nitishjoshi.notificationsystem.provider.PermanentDeliveryException;
 import com.nitishjoshi.notificationsystem.provider.RetryableDeliveryException;
 import com.nitishjoshi.notificationsystem.repository.DeliveryAttemptRepository;
 import com.nitishjoshi.notificationsystem.repository.NotificationRepository;
 import com.nitishjoshi.notificationsystem.service.ChannelRouter;
+import com.nitishjoshi.notificationsystem.service.DeliveryService;
 import com.jayway.jsonpath.JsonPath;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
@@ -22,10 +24,15 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
@@ -43,7 +50,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * in-memory Kafka broker and a real Postgres and Redis in Docker. Only the ChannelRouter is replaced,
  * because behind it are the real email, SMS and push companies.
  */
-@SpringBootTest(properties = {"app.admin.key=test-key", "app.kafka.partitions=1"})
+@SpringBootTest(properties = {"app.admin.key=test-key", "app.kafka.partitions=1",
+        "app.rate.push.per-second=4", "app.rate.push.burst=1"})
 class NotificationPipelineTest extends RealStack {
 
     @Autowired
@@ -60,6 +68,9 @@ class NotificationPipelineTest extends RealStack {
 
     @Autowired
     EmbeddedKafkaBroker broker;
+
+    @Autowired
+    DeliveryService deliveryService;
 
     @MockitoBean
     ChannelRouter channelRouter;
@@ -158,10 +169,34 @@ class NotificationPipelineTest extends RealStack {
     }
 
     @Test
+    void waitingForAFreeSlotIsNotAFailedTry() throws Exception {
+        // 16 consumers at once and 4 slots a second, so the last one stands in line for almost 4 seconds.
+        List<UUID> ids = Stream.generate(this::rowWithoutATicket).limit(16).toList();
+        ExecutorService consumers = Executors.newFixedThreadPool(16);
+        long start = System.nanoTime();
+        ids.forEach(id -> consumers.submit(() -> deliveryService.deliver(id)));
+        consumers.shutdown();
+        assertThat(consumers.awaitTermination(20, TimeUnit.SECONDS)).isTrue();
+
+        assertThat(Duration.ofNanos(System.nanoTime() - start)).isGreaterThan(Duration.ofMillis(3500));
+        assertThat(ids).allSatisfy(id -> {
+            assertThat(repository.findById(id).orElseThrow().getStatus()).isEqualTo(NotificationStatus.SENT);
+            assertThat(attempts.findByNotificationIdOrderById(id)).hasSize(1);
+        });
+    }
+
+    @Test
     void adminCallsNeedTheKey() throws Exception {
         mockMvc.perform(post("/admin/channels/EMAIL/requeue")).andExpect(status().isUnauthorized());
         mockMvc.perform(post("/admin/channels/EMAIL/requeue").header("X-Admin-Key", "wrong"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    /** A row that Kafka knows nothing about. */
+    private UUID rowWithoutATicket() {
+        return repository.save(Notification.builder().id(UUID.randomUUID()).recipient("a browser")
+                .channel(NotificationChannel.PUSH).content("Hello").status(NotificationStatus.PENDING)
+                .createdAt(Instant.now()).updatedAt(Instant.now()).build()).getId();
     }
 
     private static org.mockito.ArgumentMatcher<Notification> to(String recipient) {

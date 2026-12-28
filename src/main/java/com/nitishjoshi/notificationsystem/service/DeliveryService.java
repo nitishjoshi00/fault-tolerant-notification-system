@@ -11,7 +11,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.UUID;
 
-/** The recipe every consumer follows: claim it, wait for a free slot, send it, write down what happened. */
+/** The recipe every consumer follows: wait for a free slot, claim it, send it, write down what happened. */
 @Service
 public class DeliveryService {
 
@@ -36,15 +36,21 @@ public class DeliveryService {
 
     /** Throws when the send failed. Spring Kafka sees the exception and moves the message to a retry topic. */
     public void deliver(UUID id) {
-        if (notifications.claim(id, claimSeconds) == 0) {
-            skipOrWait(id);
+        Notification notification = notifications.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("No notification with id " + id));
+        if (isFinished(notification.getStatus())) {
+            log.info("Notification {} is already {}, skipping the duplicate", id, notification.getStatus());
             return;
         }
-        Notification notification = notifications.findById(id).orElseThrow();
+        // Before the claim, because a claim runs out and the line for a slot can be long.
+        rateLimiter.waitForTurn(notification.getChannel());
+        if (notifications.claim(id, claimSeconds) == 0) {
+            finishedOrBusy(id);
+            return;
+        }
         long start = System.nanoTime();
         String receipt;
         try {
-            rateLimiter.waitForTurn(notification.getChannel());
             receipt = router.route(notification);
         } catch (RuntimeException e) {
             ledger.failed(notification, e, millisSince(start));
@@ -54,15 +60,18 @@ public class DeliveryService {
         ledger.sent(notification, receipt, millisSince(start));
     }
 
-    /** The claim didn't match. Either there is nothing left to do, or another consumer is busy with it right now. */
-    private void skipOrWait(UUID id) {
-        Notification notification = notifications.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("No notification with id " + id));
-        if (notification.getStatus() == NotificationStatus.PROCESSING) {
+    /** The claim didn't match. Another consumer finished the message while this one waited, or is busy with it now. */
+    private void finishedOrBusy(UUID id) {
+        NotificationStatus status = notifications.findById(id).orElseThrow().getStatus();
+        if (!isFinished(status)) {
             // That consumer may have died. Come back after its claim has run out.
             throw new RetryableDeliveryException("Another consumer has claimed " + id);
         }
-        log.info("Notification {} is already {}, skipping the duplicate", id, notification.getStatus());
+        log.info("Notification {} is already {}, skipping the duplicate", id, status);
+    }
+
+    private static boolean isFinished(NotificationStatus status) {
+        return status == NotificationStatus.SENT || status == NotificationStatus.DLQ;
     }
 
     /** Called for every message on a DLQ. */
