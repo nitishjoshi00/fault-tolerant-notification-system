@@ -4,7 +4,7 @@
 
 Sends email, SMS and push messages, and keeps every one of them when something breaks: a provider, a consumer, Kafka itself.
 
-Java 17, Spring Boot 3.5, Kafka, PostgreSQL, Redis, Docker.
+Java 25, Spring Boot 4.2, Kafka, PostgreSQL, Redis, Docker.
 
 ## The idea, as a pizza shop
 

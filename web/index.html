@@ -132,7 +132,7 @@
     <details><summary>Is it exactly once?</summary><p>No. With an outside company at the other end it can't be. It is at least once, with a claim in Postgres that throws the copies away.</p></details>
     <details><summary>What happens when Redis goes down?</summary><p>The speed limit lets everything through, because sending a bit fast beats sending nothing. The spending caps refuse, because without a counter somebody could run up a bill.</p></details>
     <details><summary>How do you know it works?</summary><p>The tests run the whole service with a real Postgres and Redis and an in-memory Kafka. They make a provider fail four times, deliver a message twice, slip in a broken one, and then put the tray back.</p></details>
-    <p class="made">Java 17, Spring Boot, Kafka, PostgreSQL, Redis, Docker. <a href="https://github.com/nitishjoshi00/fault-tolerant-notification-system">The code is on GitHub</a>, and <a href="https://nitishjoshi.netlify.app">the rest of my work is here</a>.</p>
+    <p class="made">Java 25, Spring Boot, Kafka, PostgreSQL, Redis, Docker. <a href="https://github.com/nitishjoshi00/fault-tolerant-notification-system">The code is on GitHub</a>, and <a href="https://nitishjoshi.netlify.app">the rest of my work is here</a>.</p>
   </div>
 </section>
 </main>

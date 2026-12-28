@@ -1,9 +1,9 @@
 package com.nitishjoshi.notificationsystem.service;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.util.Map;
 
@@ -16,7 +16,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 /** The rules that need no Kafka and no database, so they run in milliseconds. */
 class RulesTest {
 
-    private final RecipientRules rules = new RecipientRules(new ObjectMapper());
+    private final RecipientRules rules = new RecipientRules(new JsonMapper());
 
     @ParameterizedTest
     @ValueSource(strings = {"sam@example.com", "a.b+c@mail.example.ie"})

@@ -1,7 +1,5 @@
 package com.nitishjoshi.notificationsystem.provider;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.Headers;
 import com.sun.net.httpserver.HttpServer;
 import com.nitishjoshi.notificationsystem.model.Notification;
@@ -9,6 +7,8 @@ import com.nitishjoshi.notificationsystem.model.NotificationChannel;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
 import java.math.BigInteger;
@@ -72,9 +72,9 @@ class ProvidersTest {
         assertThat(path).isEqualTo("/emails");
         assertThat(headers.getFirst("Authorization")).isEqualTo("Bearer re_test");
         assertThat(headers.getFirst("Idempotency-Key")).isEqualTo(n.getId().toString());
-        JsonNode sent = new ObjectMapper().readTree(body);
-        assertThat(sent.path("to").get(0).asText()).isEqualTo("sam@example.com");
-        assertThat(sent.path("text").asText()).isEqualTo("Your order is ready");
+        JsonNode sent = new JsonMapper().readTree(body);
+        assertThat(sent.path("to").get(0).asString()).isEqualTo("sam@example.com");
+        assertThat(sent.path("text").asString()).isEqualTo("Your order is ready");
     }
 
     @Test
@@ -111,7 +111,7 @@ class ProvidersTest {
         KeyPair browser = p256();
         String subscription = "{\"endpoint\":\"%s/push/1\",\"keys\":{\"p256dh\":\"%s\",\"auth\":\"%s\"}}"
                 .formatted(url(), publicKey(browser), base64(new byte[16]));
-        WebPushProvider push = new WebPushProvider(new ObjectMapper(), publicKey(ours), privateKey(ours), "mailto:me@example.com");
+        WebPushProvider push = new WebPushProvider(new JsonMapper(), publicKey(ours), privateKey(ours), "mailto:me@example.com");
 
         push.send(notification(NotificationChannel.PUSH, subscription));
 

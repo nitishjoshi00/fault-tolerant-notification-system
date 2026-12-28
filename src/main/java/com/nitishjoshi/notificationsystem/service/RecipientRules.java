@@ -1,10 +1,10 @@
 package com.nitishjoshi.notificationsystem.service;
 
 import com.nitishjoshi.notificationsystem.model.NotificationChannel;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Component;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.net.URI;
 import java.util.List;
@@ -24,9 +24,9 @@ public class RecipientRules {
     private static final List<String> PUSH_HOSTS = List.of("fcm.googleapis.com", "push.services.mozilla.com",
             "notify.windows.com", "push.apple.com");
 
-    private final ObjectMapper json;
+    private final JsonMapper json;
 
-    public RecipientRules(ObjectMapper json) {
+    public RecipientRules(JsonMapper json) {
         this.json = json;
     }
 
@@ -45,14 +45,14 @@ public class RecipientRules {
     private boolean isPushSubscription(String recipient) {
         try {
             JsonNode subscription = json.readTree(recipient);
-            URI endpoint = URI.create(subscription.path("endpoint").asText());
+            URI endpoint = URI.create(subscription.path("endpoint").asString(""));
             String host = String.valueOf(endpoint.getHost());
             return "https".equals(endpoint.getScheme())
                     && endpoint.getPort() == -1
                     && PUSH_HOSTS.stream().anyMatch(allowed -> host.equals(allowed) || host.endsWith("." + allowed))
-                    && !subscription.path("keys").path("p256dh").asText().isEmpty()
-                    && !subscription.path("keys").path("auth").asText().isEmpty();
-        } catch (JsonProcessingException | IllegalArgumentException e) {
+                    && !subscription.path("keys").path("p256dh").asString("").isEmpty()
+                    && !subscription.path("keys").path("auth").asString("").isEmpty();
+        } catch (JacksonException | IllegalArgumentException e) {
             return false;
         }
     }

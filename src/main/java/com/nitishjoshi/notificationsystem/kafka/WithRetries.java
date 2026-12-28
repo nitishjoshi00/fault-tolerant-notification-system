@@ -1,9 +1,9 @@
 package com.nitishjoshi.notificationsystem.kafka;
 
 import com.nitishjoshi.notificationsystem.provider.PermanentDeliveryException;
+import org.springframework.kafka.annotation.BackOff;
 import org.springframework.kafka.annotation.RetryableTopic;
 import org.springframework.kafka.retrytopic.TopicSuffixingStrategy;
-import org.springframework.retry.annotation.Backoff;
 
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
@@ -21,7 +21,7 @@ import java.lang.annotation.Target;
 @Retention(RetentionPolicy.RUNTIME)
 @RetryableTopic(
         attempts = "${app.retry.attempts}",
-        backoff = @Backoff(delayExpression = "${app.retry.first-wait-ms}", multiplier = 2),
+        backOff = @BackOff(delayString = "${app.retry.first-wait-ms}", multiplier = 2),
         exclude = {PermanentDeliveryException.class, IllegalArgumentException.class},
         numPartitions = "${app.kafka.partitions}",
         topicSuffixingStrategy = TopicSuffixingStrategy.SUFFIX_WITH_INDEX_VALUE,

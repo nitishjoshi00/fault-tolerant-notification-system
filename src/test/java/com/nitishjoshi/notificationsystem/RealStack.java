@@ -1,11 +1,11 @@
 package com.nitishjoshi.notificationsystem;
 
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.kafka.test.context.EmbeddedKafka;
 import org.springframework.test.annotation.DirtiesContext;
 import org.testcontainers.containers.GenericContainer;
-import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /** A real Postgres and Redis in Docker, shared by all test classes, and a Kafka broker in memory. */
 @AutoConfigureMockMvc
@@ -14,7 +14,7 @@ import org.testcontainers.containers.PostgreSQLContainer;
 abstract class RealStack {
 
     @ServiceConnection
-    static final PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16");
+    static final PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:16");
 
     @ServiceConnection(name = "redis")
     static final GenericContainer<?> redis = new GenericContainer<>("redis:7-alpine").withExposedPorts(6379);
