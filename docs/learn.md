@@ -1,6 +1,6 @@
 # Learning this project
 
-Eight steps, about 40 minutes each. For every step: read the file, break it, then say the answer out loud without looking.
+Nine steps, about 40 minutes each. For every step: read the file, break it, then say the answer out loud without looking.
 
 ## 1. The trip of one message
 Read `NotificationController`, then `NotificationConsumer`.
@@ -13,13 +13,14 @@ Read `NotificationService.accept` and `OutboxRelay`.
 Break it: `docker stop kafka`, send three, look at the `outbox` table, `docker start kafka`.
 **Question:** What was wrong with saving to Postgres and then sending to Kafka?
 **Answer:** The app can die between the two. The row says PENDING, Kafka never hears about it, and nobody notices. Now the row and the ticket are saved in one transaction, and a separate loop sends the ticket until Kafka confirms it.
+**Then they ask:** And if Kafka confirms it and then loses its disk? **Answer:** Postgres still has the row. `Rescuer` looks every minute for messages without progress for 30 minutes and writes them a new ticket. If the old one turns up too, the claim drops the second.
 
 ## 3. The claim
 Read `NotificationRepository.claim` slowly. It is the most important query here.
 Break it: send the same id to Kafka twice.
 **Question:** The old code read the status and then sent. Why wasn't that enough?
 **Answer:** Two consumers can both read PENDING before either writes SENT. One UPDATE with the old status in its WHERE does the check and the change in one step, and Postgres lets only one of them match.
-**Then they ask:** And if that consumer dies? **Answer:** The claim runs out after 10 seconds and the next retry takes over.
+**Then they ask:** And if that consumer dies? **Answer:** The claim runs out after 13 seconds and another consumer takes over. It is 13 because a provider may take 12 and all the retry waits together are 14. `AppSettings` refuses to start with a number outside that.
 
 ## 4. Retries and the DLQ
 Read `WithRetries`.
@@ -37,10 +38,15 @@ Read `Breakers`, `token-bucket.lua`, `RateLimiter`, `UsageLimits`.
 **Question:** Redis goes down. What happens?
 **Answer:** The rate limiter lets messages through, because sending a bit fast beats sending nothing. The caps refuse, because without a counter one person could run up a bill.
 **Question:** Why a Lua script? **Answer:** Reading the tokens and taking one must be one step, or two consumers take the same token.
+**Question:** Tell me about a bug you found in your own design.
+**Answer:** My rate limiter put healthy messages on the DLQ. A message that waited more than 3 seconds for a slot counted as failed, and after four of those it was dead. I sent 200 texts at once to a provider that worked fine, and 25 ended up there. Now each message takes a number, like at a deli counter, and waiting is never a failure. The same 200 all arrive.
+**Then they ask:** Why wait before the claim and not after? **Answer:** The claim runs out after 13 seconds and the line can be longer than that.
 
 ## 7. The honest one
 **Question:** Is it exactly-once?
 **Answer:** No, and with an outside provider it can't be. If we die after Twilio sent the text and before we saved that, we can't know. It is at-least-once delivery with a claim that removes duplicates, and for email the provider removes the last ones by id.
+
+**Then they ask:** What do you do when Twilio answers 200 but the body is broken? **Answer:** It said yes, so the text is on its way and I mark it as sent. My first version tried to read the id, failed, and sent the text again.
 
 ## 8. Strangers
 Read `Verifications` and `AdminKeyCheck`.
@@ -48,6 +54,14 @@ Read `Verifications` and `AdminKeyCheck`.
 **Answer:** Otherwise anybody could type a stranger's number and make me send texts to it, at my cost. The token that comes back works for one address and one day.
 **Question:** Tell me about a bug your tests caught.
 **Answer:** The admin key check was a servlet filter that compared the path itself. In one test the path was empty where the filter looked, so it let the call through without a key. Now Spring matches the path with the same rules it uses to pick the controller, so the two can't disagree.
+
+## 9. What the caller can get wrong
+Read `NotificationService.findEarlier` and `SmsText`.
+Break it: send two different messages with the same `Idempotency-Key`.
+**Question:** What is the key for, and what if it comes back with a different message?
+**Answer:** A caller that got no answer can safely ask again: same key, same message, one notification. A different message under an old key is the caller's mistake, so it gets a 422. Before, it got "accepted" and the message was dropped without a word.
+**Question:** Why do you refuse long texts?
+**Answer:** A text of 1000 characters is billed as up to 15. My cap counted it as one, so the cap didn't protect the bill.
 
 ## Quick ones
 - **Why Kafka and not RabbitMQ?** RabbitMQ would do this job too, and has delayed retries through plugins or TTL queues. I wanted Kafka's log: messages stay after they are read, so I can replay them, and consumer groups scale by partition.

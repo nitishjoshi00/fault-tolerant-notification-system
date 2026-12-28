@@ -25,7 +25,7 @@ One small server runs everything. Each channel starts as `simulated`, so switch 
    docker compose up -d --build
    ```
 
-3. Fill in `SITE`, `DB_PASSWORD` and `ADMIN_KEY` first and leave the rest alone.
+3. Fill in `SITE`, `DB_PASSWORD` and `ADMIN_KEY` first and leave the rest alone. If you switch a provider on later and forget its key, the app refuses to start and `docker compose logs app` says which one is missing.
 4. Open the site and press **For real**. It says that the server is in test mode.
 5. Open `/admin.html` and enter the admin key.
 

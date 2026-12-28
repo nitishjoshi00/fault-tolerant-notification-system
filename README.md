@@ -25,12 +25,13 @@ Java 25, Spring Boot 4.2, Kafka, PostgreSQL, Redis, Docker.
 flowchart LR
   API["POST /notifications"] -->|row + ticket in one transaction| DB[(Postgres)]
   DB -->|OutboxRelay| T["notifications.email / .sms / .push"]
-  T --> C["claim, rate limit, circuit breaker, send"]
+  T --> C["wait for a slot, claim, circuit breaker, send"]
   C -->|worked| S["SENT"]
   C -->|failed| R["retry topics: 2 s, 4 s, 8 s"]
   R --> C
   C -->|4 failures, or can never work| D["DLQ + alert"]
   D -->|requeue| DB
+  DB -->|"no progress for 30 minutes: new ticket"| T
 ```
 
 ## Run it
@@ -78,7 +79,7 @@ The app serves the page in `web/` itself, at `localhost:8080`.
 
 | Call | What it does |
 |---|---|
-| `POST /notifications` | Accepts one. Send an `Idempotency-Key` header and a repeated request returns the first one |
+| `POST /notifications` | Accepts one. Send an `Idempotency-Key` header and a repeated request returns the first one. The same key with a different message is a 422 |
 | `POST /verifications` | Sends a six digit code to an address |
 | `POST /verifications/confirm` | Swaps the code for a token. Send it as `X-Recipient-Token` |
 | `GET /notifications/{id}` | Status and every try. The recipient is masked |
@@ -95,16 +96,18 @@ The app serves the page in `web/` itself, at `localhost:8080`.
 
 Every push runs two jobs on GitHub:
 
-1. 36 tests with a real Postgres and Redis and an in-memory Kafka. A provider that keeps failing, a message that arrives twice, a broken message, wrong codes, and the exact requests that Resend, Twilio and the push services get.
-2. The files in `deploy/` start the whole service, and a real browser asks for a code, sends a message, switches email off, watches the DLQ, and puts the message back.
+1. 52 tests with a real Postgres and Redis and an in-memory Kafka. A provider that keeps failing, a message that arrives twice, a consumer that dies while sending, a lost ticket, wrong codes, bad settings, and the exact requests that Resend, Twilio and the push services get.
+2. The files in `deploy/` start the whole service, and a real browser asks for a code, sends a message, switches email off, watches the DLQ, and puts the message back. Then `e2e/kill_test.py` kills Kafka and sends 100 messages, starts it again, sends 200 more and kills the app halfway. All 300 have to arrive.
 
 No test sends a real email, text or push. That needs keys.
 
 ## What it promises, and what it doesn't
 
-- An accepted notification is never lost. It ends as `SENT`, or as `DLQ` where you can see it.
+- As long as Postgres has it, an accepted notification ends as `SENT`, or as `DLQ` where you can see it. Losing Kafka or the app in the middle doesn't change that. Losing the Postgres disk does, so back it up.
 - A duplicate message from Kafka is not sent twice.
-- It is **not** exactly-once. If a consumer dies after the provider said yes and before Postgres heard about it, the message is sent again. For email, Resend recognises the id and drops the second one. Twilio has nothing like that, so one person could get the same text twice.
-- Addresses and messages are deleted after 7 days.
+- It is **not** exactly-once. If a provider sends a message and we never hear the yes, because we died or the answer took over 10 seconds, the message is sent again. For email, Resend recognises the id and drops the second one. Twilio has nothing like that, so one person could get the same text twice.
+- One SMS is one paid text: 160 characters, or 70 with emoji or special letters. Longer ones are refused.
+- After a crash, Kafka waits 45 seconds before it gives the messages of a dead consumer to another one.
+- Addresses and messages are deleted after 7 days, also the ones on the DLQ.
 - The channel switches and breakers live in memory, so each copy of the app has its own.
 - One Kafka broker and one Redis here. Surviving the loss of a broker needs three, and a second region needs MirrorMaker. [docs/scaling.md](docs/scaling.md) explains how; it isn't built.
