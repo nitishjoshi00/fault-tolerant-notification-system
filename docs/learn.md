@@ -1,6 +1,6 @@
 # Learning this project
 
-Seven steps, about 40 minutes each. For every step: read the file, break it, then say the answer out loud without looking.
+Eight steps, about 40 minutes each. For every step: read the file, break it, then say the answer out loud without looking.
 
 ## 1. The trip of one message
 Read `NotificationController`, then `NotificationConsumer`.
@@ -41,6 +41,13 @@ Read `Breakers`, `token-bucket.lua`, `RateLimiter`, `UsageLimits`.
 ## 7. The honest one
 **Question:** Is it exactly-once?
 **Answer:** No, and with an outside provider it can't be. If we die after Twilio sent the text and before we saved that, we can't know. It is at-least-once delivery with a claim that removes duplicates, and for email the provider removes the last ones by id.
+
+## 8. Strangers
+Read `Verifications` and `AdminKeyCheck`.
+**Question:** Why does a visitor need a code before the first message?
+**Answer:** Otherwise anybody could type a stranger's number and make me send texts to it, at my cost. The token that comes back works for one address and one day.
+**Question:** Tell me about a bug your tests caught.
+**Answer:** The admin key check was a servlet filter that compared the path itself. In one test the path was empty where the filter looked, so it let the call through without a key. Now Spring matches the path with the same rules it uses to pick the controller, so the two can't disagree.
 
 ## Quick ones
 - **Why Kafka and not RabbitMQ?** RabbitMQ would do this job too, and has delayed retries through plugins or TTL queues. I wanted Kafka's log: messages stay after they are read, so I can replay them, and consumer groups scale by partition.
