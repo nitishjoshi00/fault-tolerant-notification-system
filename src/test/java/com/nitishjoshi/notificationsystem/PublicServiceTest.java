@@ -71,6 +71,15 @@ class PublicServiceTest extends RealStack {
     }
 
     @Test
+    void aHomeWithIpv6CannotTakeANewAddressForEveryCode() throws Exception {
+        for (int i = 1; i <= 6; i++) {
+            askForCodeFrom("2001:db8:1:1::" + i, "home" + i + "@example.com").andExpect(status().isAccepted());
+        }
+        askForCodeFrom("2001:db8:1:1:ffff::7", "home7@example.com").andExpect(status().isTooManyRequests());
+        askForCodeFrom("2001:db8:1:2::1", "neighbour@example.com").andExpect(status().isAccepted());
+    }
+
+    @Test
     void visitorsDontSeeOtherPeoplesOrders() throws Exception {
         mockMvc.perform(get("/board")).andExpect(status().isOk()).andExpect(jsonPath("$.newest").isEmpty());
         mockMvc.perform(get("/admin/board")).andExpect(status().isUnauthorized());

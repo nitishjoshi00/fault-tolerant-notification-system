@@ -69,6 +69,14 @@ class RulesTest {
     }
 
     @Test
+    void oneHomeIsOneVisitor() {
+        assertThat(UsageLimits.network("2001:db8:1:1::5")).isEqualTo(UsageLimits.network("2001:db8:1:1:aaaa:bbbb:cccc:dddd"));
+        assertThat(UsageLimits.network("2001:db8:1:1::5")).isNotEqualTo(UsageLimits.network("2001:db8:1:2::5"));
+        assertThat(UsageLimits.network("::ffff:203.0.113.9")).isEqualTo(UsageLimits.network("203.0.113.9"));
+        assertThat(UsageLimits.network("not:an:address")).isEqualTo("not:an:address");
+    }
+
+    @Test
     void templatesAreFilledIn() {
         assertThat(TemplateRenderer.render("Hi {{name}}, order {{ order }} is ready", Map.of("name", "$1 Sam", "order", "42")))
                 .isEqualTo("Hi $1 Sam, order 42 is ready");

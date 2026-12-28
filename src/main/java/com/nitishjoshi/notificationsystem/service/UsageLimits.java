@@ -7,10 +7,13 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 
+import java.net.InetAddress;
+import java.net.UnknownHostException;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.ZoneOffset;
+import java.util.HexFormat;
 
 /** The caps that protect the bill, and people who never asked for our messages. Checked before accepting one. */
 @Component
@@ -68,11 +71,28 @@ public class UsageLimits {
         }
         String today = LocalDate.now(ZoneOffset.UTC).toString();
         try {
-            if (count("limit:visitor:" + today + ":" + Fingerprint.of(ip), Duration.ofDays(2)) > codesPerVisitor) {
+            if (count("limit:visitor:" + today + ":" + Fingerprint.of(network(ip)), Duration.ofDays(2)) > codesPerVisitor) {
                 throw new LimitReachedException("That's enough codes for one day");
             }
         } catch (DataAccessException e) {
             throw new LimitReachedException("Can't check the limits right now, try again in a minute");
+        }
+    }
+
+    /**
+     * With IPv6 one home gets billions of addresses and can use a new one for every request, so the first
+     * half of the address, which belongs to the home, is what counts.
+     */
+    static String network(String ip) {
+        if (!ip.contains(":")) {
+            return ip;
+        }
+        try {
+            InetAddress address = InetAddress.getByName(ip);
+            byte[] bytes = address.getAddress();
+            return bytes.length == 16 ? HexFormat.of().formatHex(bytes, 0, 8) : address.getHostAddress();
+        } catch (UnknownHostException e) {
+            return ip;
         }
     }
 
