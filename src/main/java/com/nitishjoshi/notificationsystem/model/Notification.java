@@ -35,6 +35,7 @@ public class Notification {
     private String lastError;
     private String providerMessageId;
     private String idempotencyKey;
+    private String requestHash;
     private Instant createdAt;
     private Instant updatedAt;
     private Instant sentAt;

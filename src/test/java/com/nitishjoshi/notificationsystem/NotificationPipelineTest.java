@@ -22,6 +22,7 @@ import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.test.EmbeddedKafkaBroker;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -110,6 +111,15 @@ class NotificationPipelineTest extends RealStack {
         UUID second = submit("lena@example.com", "EMAIL", "Your ticket", "order-4711");
 
         assertThat(second).isEqualTo(first);
+    }
+
+    @Test
+    void sameKeyForADifferentMessageIsRefused() throws Exception {
+        submit("anna@example.com", "EMAIL", "Your table is ready", "order-4712");
+
+        for (String[] other : new String[][] {{"ben@example.com", "Your table is ready"}, {"anna@example.com", "It's late"}}) {
+            request(other[0], "EMAIL", other[1], "order-4712").andExpect(status().isUnprocessableEntity());
+        }
     }
 
     @Test
@@ -208,15 +218,20 @@ class NotificationPipelineTest extends RealStack {
     }
 
     private UUID submit(String recipient, String channel, String content, String idempotencyKey) throws Exception {
-        String body = mockMvc.perform(post("/notifications")
-                        .header("Idempotency-Key", idempotencyKey)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"recipient": "%s", "channel": "%s", "content": "%s"}
-                                """.formatted(recipient, channel, content)))
+        String body = request(recipient, channel, content, idempotencyKey)
                 .andExpect(status().isAccepted())
                 .andReturn().getResponse().getContentAsString();
         return UUID.fromString(JsonPath.read(body, "$.id"));
+    }
+
+    private ResultActions request(String recipient, String channel, String content, String idempotencyKey)
+            throws Exception {
+        return mockMvc.perform(post("/notifications")
+                .header("Idempotency-Key", idempotencyKey)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"recipient": "%s", "channel": "%s", "content": "%s"}
+                        """.formatted(recipient, channel, content)));
     }
 
     private void awaitStatus(UUID id, NotificationStatus expected) {

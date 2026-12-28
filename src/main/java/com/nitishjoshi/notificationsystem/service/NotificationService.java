@@ -19,11 +19,20 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 /** Takes orders and puts dead ones back. Every change here saves the row and its outbox ticket together. */
 @Service
 public class NotificationService {
+
+    /** Turned into "422 Unprocessable" for the caller. */
+    public static class KeyReusedException extends RuntimeException {
+        public KeyReusedException() {
+            super("This Idempotency-Key was already used for a different message. Use a new key.");
+        }
+    }
 
     private static final int REQUEUE_BATCH = 500;
 
@@ -40,8 +49,20 @@ public class NotificationService {
         this.audit = audit;
     }
 
-    public Optional<Notification> findByIdempotencyKey(String key) {
-        return key == null ? Optional.empty() : notifications.findByIdempotencyKey(key);
+    /**
+     * The notification that this key was used for before, if it was. The request has to be the same one too:
+     * answering "accepted" to a different message would drop it without a word.
+     */
+    public Optional<Notification> findEarlier(String key, NotificationRequest request) {
+        if (key == null) {
+            return Optional.empty();
+        }
+        Optional<Notification> earlier = notifications.findByIdempotencyKey(key);
+        String before = earlier.map(Notification::getRequestHash).orElse(null); // null in rows from before V3
+        if (before != null && !before.equals(hash(request))) {
+            throw new KeyReusedException();
+        }
+        return earlier;
     }
 
     /** If two requests with the same key race, the unique column lets only one in and the other gets an exception. */
@@ -69,6 +90,7 @@ public class NotificationService {
                 .content(content)
                 .status(NotificationStatus.PENDING)
                 .idempotencyKey(idempotencyKey)
+                .requestHash(idempotencyKey == null ? null : hash(request))
                 .createdAt(now)
                 .updatedAt(now)
                 .build());
@@ -101,6 +123,24 @@ public class NotificationService {
         audit.save(AuditEntry.builder().action("REQUEUED_ALL").detail(channel + ": " + count)
                 .createdAt(Instant.now()).build());
         return count;
+    }
+
+    /** Every part goes in with its length, so that no two different requests can look the same. */
+    private static String hash(NotificationRequest request) {
+        StringBuilder all = new StringBuilder();
+        Stream.of(request.channel().name(), request.recipient(), request.subject(), request.content(), request.template())
+                .forEach(part -> add(all, part));
+        if (request.data() != null) {
+            new TreeMap<>(request.data()).forEach((name, value) -> {
+                add(all, name);
+                add(all, value);
+            });
+        }
+        return Fingerprint.of(all.toString());
+    }
+
+    private static void add(StringBuilder all, String part) {
+        all.append(part == null ? "-" : part.length() + ":" + part);
     }
 
     private void writeTicket(UUID id, NotificationChannel channel) {

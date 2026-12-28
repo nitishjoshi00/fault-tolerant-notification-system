@@ -55,7 +55,7 @@ public class NotificationController {
         if (key != null && (key.isBlank() || key.length() > 80)) {
             throw new IllegalArgumentException("The Idempotency-Key must have 1 to 80 characters");
         }
-        Optional<Notification> earlier = service.findByIdempotencyKey(key);
+        Optional<Notification> earlier = service.findEarlier(key, request);
         if (earlier.isPresent()) {
             return accepted(earlier.get());
         }
@@ -68,8 +68,8 @@ public class NotificationController {
         try {
             return accepted(service.accept(request, key));
         } catch (DataIntegrityViolationException e) {
-            // The same request arrived twice at the same moment and the other one won. Answer with that one.
-            return accepted(service.findByIdempotencyKey(key).orElseThrow(() -> e));
+            // The same key arrived twice at the same moment and the other one won. Answer with that one.
+            return accepted(service.findEarlier(key, request).orElseThrow(() -> e));
         }
     }
 

@@ -1,5 +1,6 @@
 package com.nitishjoshi.notificationsystem.controller;
 
+import com.nitishjoshi.notificationsystem.service.NotificationService.KeyReusedException;
 import com.nitishjoshi.notificationsystem.service.UsageLimits.LimitReachedException;
 import com.nitishjoshi.notificationsystem.service.Verifications.NotVerifiedException;
 import org.springframework.dao.DataAccessResourceFailureException;
@@ -34,6 +35,11 @@ public class ApiErrors extends ResponseEntityExceptionHandler {
     @ExceptionHandler(IllegalArgumentException.class)
     public ProblemDetail badRequest(IllegalArgumentException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, e.getMessage());
+    }
+
+    @ExceptionHandler(KeyReusedException.class)
+    public ProblemDetail keyReused(KeyReusedException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_ENTITY, e.getMessage());
     }
 
     @ExceptionHandler(NotVerifiedException.class)
