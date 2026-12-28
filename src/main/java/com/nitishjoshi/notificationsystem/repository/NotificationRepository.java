@@ -80,6 +80,25 @@ public interface NotificationRepository extends JpaRepository<Notification, UUID
             """)
     List<UUID> findDead(String channel, int max);
 
+    /**
+     * Unfinished, untouched for a while, and with no ticket waiting in the outbox. A long line at a slow provider
+     * looks the same, which does no harm: the extra ticket finds the message already sent and is dropped.
+     */
+    @Query(nativeQuery = true, value = """
+            select * from notifications n
+             where status in ('PENDING', 'PROCESSING', 'RETRYING')
+               and updated_at < now() - make_interval(mins => :minutes)
+               and not exists (select 1 from outbox o where o.notification_id = n.id and o.published_at is null)
+             order by updated_at limit :max
+               for update of n skip locked
+            """)
+    List<Notification> lockStuck(int minutes, int max);
+
+    @Transactional
+    @Modifying(clearAutomatically = true)
+    @Query(nativeQuery = true, value = "update notifications set updated_at = now() where id in (:ids)")
+    int touch(List<UUID> ids);
+
     @Query(nativeQuery = true, value = "select * from notifications order by created_at desc limit :max")
     List<Notification> findNewest(int max);
 

@@ -23,7 +23,7 @@ import java.util.TreeMap;
 import java.util.UUID;
 import java.util.stream.Stream;
 
-/** Takes orders and puts dead ones back. Every change here saves the row and its outbox ticket together. */
+/** Takes orders, puts dead ones back and rescues lost ones. Every change here saves the row and its outbox ticket together. */
 @Service
 public class NotificationService {
 
@@ -34,7 +34,7 @@ public class NotificationService {
         }
     }
 
-    private static final int REQUEUE_BATCH = 500;
+    private static final int BATCH = 500;
 
     private final NotificationRepository notifications;
     private final OutboxRepository outbox;
@@ -129,7 +129,7 @@ public class NotificationService {
     /** After an outage: puts back everything a channel lost, up to 500 at a time. */
     @Transactional
     public int requeueAll(NotificationChannel channel) {
-        List<UUID> dead = notifications.findDead(channel.name(), REQUEUE_BATCH);
+        List<UUID> dead = notifications.findDead(channel.name(), BATCH);
         int count = 0;
         for (UUID id : dead) {
             if (notifications.putBack(id) == 1) {
@@ -140,6 +140,22 @@ public class NotificationService {
         audit.save(AuditEntry.builder().action("REQUEUED_ALL").detail(channel + ": " + count)
                 .createdAt(Instant.now()).build());
         return count;
+    }
+
+    /** Writes a new ticket for messages that have been stuck for this long. See Rescuer. */
+    @Transactional
+    public int rescueStuck(int minutes) {
+        List<Notification> stuck = notifications.lockStuck(minutes, BATCH);
+        if (stuck.isEmpty()) {
+            return 0;
+        }
+        for (Notification n : stuck) {
+            writeTicket(n.getId(), n.getChannel());
+            audit.save(AuditEntry.builder().action("RESCUED").notificationId(n.getId()).createdAt(Instant.now()).build());
+        }
+        // Puts them at the back of the line, so the next round doesn't write a second ticket for the same ones.
+        notifications.touch(stuck.stream().map(Notification::getId).toList());
+        return stuck.size();
     }
 
     /** Every part goes in with its length, so that no two different requests can look the same. */

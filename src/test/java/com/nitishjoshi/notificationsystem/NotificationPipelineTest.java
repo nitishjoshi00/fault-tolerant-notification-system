@@ -1,5 +1,6 @@
 package com.nitishjoshi.notificationsystem;
 
+import com.nitishjoshi.notificationsystem.kafka.NotificationProducer;
 import com.nitishjoshi.notificationsystem.model.Notification;
 import com.nitishjoshi.notificationsystem.model.NotificationChannel;
 import com.nitishjoshi.notificationsystem.model.NotificationStatus;
@@ -9,6 +10,7 @@ import com.nitishjoshi.notificationsystem.repository.DeliveryAttemptRepository;
 import com.nitishjoshi.notificationsystem.repository.NotificationRepository;
 import com.nitishjoshi.notificationsystem.service.ChannelRouter;
 import com.nitishjoshi.notificationsystem.service.DeliveryService;
+import com.nitishjoshi.notificationsystem.service.Rescuer;
 import com.jayway.jsonpath.JsonPath;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
@@ -18,18 +20,22 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.test.EmbeddedKafkaBroker;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
+import java.io.IOException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -39,6 +45,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.doCallRealMethod;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.times;
@@ -72,6 +79,15 @@ class NotificationPipelineTest extends RealStack {
 
     @Autowired
     DeliveryService deliveryService;
+
+    @Autowired
+    Rescuer rescuer;
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    @MockitoSpyBean
+    NotificationProducer producer;
 
     @MockitoBean
     ChannelRouter channelRouter;
@@ -199,6 +215,46 @@ class NotificationPipelineTest extends RealStack {
             assertThat(repository.findById(id).orElseThrow().getStatus()).isEqualTo(NotificationStatus.SENT);
             assertThat(attempts.findByNotificationIdOrderById(id)).hasSize(1);
         });
+    }
+
+    @Test
+    void aMessageWhoseTicketGotLostIsFoundAndSent() {
+        UUID lost = rowWithoutATicket();
+        UUID fresh = rowWithoutATicket();
+        jdbc.update("update notifications set updated_at = now() - interval '31 minutes' where id = ?", lost);
+
+        rescuer.rescue();
+
+        awaitStatus(lost, NotificationStatus.SENT);
+        assertThat(repository.findById(fresh).orElseThrow().getStatus()).isEqualTo(NotificationStatus.PENDING);
+        rescuer.rescue(); // nothing left to find
+        verify(channelRouter, times(1)).route(argThat(n -> n.getId().equals(lost)));
+    }
+
+    @Test
+    void aConsumerThatDiesWhileSendingIsReplaced() {
+        UUID id = rowWithoutATicket();
+        // This consumer took the message for 3 seconds and was never heard of again.
+        assertThat(repository.claim(id, 3)).isEqualTo(1);
+
+        kafkaTemplate.send("notifications.push", id.toString(), id.toString());
+
+        await().during(Duration.ofSeconds(1)).atMost(Duration.ofSeconds(2)).untilAsserted(() ->
+                assertThat(repository.findById(id).orElseThrow().getStatus()).isEqualTo(NotificationStatus.PROCESSING));
+        awaitStatus(id, NotificationStatus.SENT);
+        verify(channelRouter, times(1)).route(argThat(n -> n.getId().equals(id)));
+    }
+
+    @Test
+    void ticketsStayInTheOutboxWhileKafkaIsAway() throws Exception {
+        doReturn(CompletableFuture.failedFuture(new IOException("no broker"))).when(producer).send(any());
+        UUID id = submit("sam@example.com", "EMAIL", "Written while Kafka was away");
+
+        await().during(Duration.ofSeconds(1)).atMost(Duration.ofSeconds(2)).untilAsserted(() -> assertThat(jdbc.queryForObject(
+                "select count(*) from outbox where notification_id = ? and published_at is null", Long.class, id)).isEqualTo(1));
+        doCallRealMethod().when(producer).send(any());
+
+        awaitStatus(id, NotificationStatus.SENT);
     }
 
     @Test
