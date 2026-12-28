@@ -21,6 +21,9 @@ import java.security.interfaces.ECPublicKey;
 import java.security.spec.ECGenParameterSpec;
 import java.util.Base64;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.locks.LockSupport;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -30,6 +33,9 @@ class ProvidersTest {
 
     private HttpServer server;
     private volatile int answer = 200;
+    private volatile String answerBody = "{\"id\":\"resend-1\",\"sid\":\"SM1\"}";
+    private volatile long answerAfterMs = 0;
+    private final AtomicInteger requests = new AtomicInteger();
     private volatile String path;
     private volatile Headers headers;
     private volatile byte[] body;
@@ -41,7 +47,9 @@ class ProvidersTest {
             path = exchange.getRequestURI().getPath();
             headers = exchange.getRequestHeaders();
             body = exchange.getRequestBody().readAllBytes();
-            byte[] json = "{\"id\":\"resend-1\",\"sid\":\"SM1\"}".getBytes(StandardCharsets.UTF_8);
+            requests.incrementAndGet();
+            LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(answerAfterMs));
+            byte[] json = answerBody.getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().add("Content-Type", "application/json");
             exchange.sendResponseHeaders(answer, json.length);
             exchange.getResponseBody().write(json);
@@ -77,6 +85,24 @@ class ProvidersTest {
         assertThat(path).isEqualTo("/2010-04-01/Accounts/AC1/Messages.json");
         assertThat(headers.getFirst("Authorization")).startsWith("Basic ");
         assertThat(new String(body, StandardCharsets.UTF_8)).contains("To=%2B353871234567").contains("Body=Your+order+is+ready");
+    }
+
+    @Test
+    void aYesThatCannotBeReadIsStillAYes() {
+        TwilioSmsProvider sms = new TwilioSmsProvider(url(), "AC1", "secret", "+15005550006");
+        for (String unreadable : new String[] {"<html>OK</html>", "", "{}", "{\"sid\":"}) {
+            answerBody = unreadable;
+            assertThat(sms.send(notification(NotificationChannel.SMS, "+353871234567"))).isEqualTo("accepted without an id");
+        }
+        assertThat(requests).hasValue(4);
+    }
+
+    @Test
+    void aSlowYesIsWaitedFor() {
+        answerAfterMs = 4_000; // the old limit was 3 seconds, and the next try then sent the same text again
+
+        assertThat(new TwilioSmsProvider(url(), "AC1", "secret", "+15005550006")
+                .send(notification(NotificationChannel.SMS, "+353871234567"))).isEqualTo("SM1");
     }
 
     @Test

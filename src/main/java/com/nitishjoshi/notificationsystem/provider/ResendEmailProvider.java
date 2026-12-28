@@ -33,7 +33,7 @@ public class ResendEmailProvider implements ChannelProvider {
 
     @Override
     public String send(Notification n) {
-        Map<?, ?> answer = ProviderHttp.call("Resend", () -> http.post().uri("/emails")
+        return ProviderHttp.send("Resend", http.post().uri("/emails")
                 .header("Authorization", "Bearer " + apiKey)
                 // If we crash after sending and try again, Resend sees the same key and doesn't send a second email.
                 .header("Idempotency-Key", n.getId().toString())
@@ -42,8 +42,6 @@ public class ResendEmailProvider implements ChannelProvider {
                         "from", from,
                         "to", List.of(n.getRecipient()),
                         "subject", n.getSubject() == null ? "A message for you" : n.getSubject(),
-                        "text", n.getContent()))
-                .retrieve().body(Map.class));
-        return String.valueOf(answer.get("id"));
+                        "text", n.getContent())), "id");
     }
 }

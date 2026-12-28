@@ -10,9 +10,10 @@ import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
 
-import java.util.Map;
-
-/** Twilio has no idempotency key for texts. A crash in the moment between sending and saving can mean a second text. */
+/**
+ * Twilio has no idempotency key for texts. If it accepts one and we never hear the answer, because the line broke
+ * or because this app died in that moment, the next try sends a second text.
+ */
 @Component
 @ConditionalOnProperty(name = "app.provider.sms", havingValue = "twilio")
 public class TwilioSmsProvider implements ChannelProvider {
@@ -43,12 +44,10 @@ public class TwilioSmsProvider implements ChannelProvider {
         form.add("To", n.getRecipient());
         form.add("From", from);
         form.add("Body", n.getContent());
-        Map<?, ?> answer = ProviderHttp.call("Twilio", () -> http.post()
+        return ProviderHttp.send("Twilio", http.post()
                 .uri("/2010-04-01/Accounts/{sid}/Messages.json", accountSid)
                 .headers(h -> h.setBasicAuth(accountSid, authToken))
                 .contentType(MediaType.APPLICATION_FORM_URLENCODED)
-                .body(form)
-                .retrieve().body(Map.class));
-        return String.valueOf(answer.get("sid"));
+                .body(form), "sid");
     }
 }

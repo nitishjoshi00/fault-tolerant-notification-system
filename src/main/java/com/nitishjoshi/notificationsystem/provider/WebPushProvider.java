@@ -49,7 +49,7 @@ public class WebPushProvider implements ChannelProvider {
                     "id", n.getId().toString(),
                     "title", n.getSubject() == null ? "A message for you" : n.getSubject(),
                     "body", n.getContent()));
-            // The library's own send() has no time limit, and a claim lasts only 10 seconds.
+            // The library's own send() has no time limit, and a claim lasts only 13 seconds.
             status = pushService.sendAsync(new nl.martijndwars.webpush.Notification(browser, payload), Encoding.AES128GCM)
                     .get(5, TimeUnit.SECONDS).getStatusLine().getStatusCode();
         } catch (JsonProcessingException | GeneralSecurityException e) {
