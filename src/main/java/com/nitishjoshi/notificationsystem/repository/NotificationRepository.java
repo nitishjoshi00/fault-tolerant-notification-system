@@ -2,6 +2,97 @@ package com.nitishjoshi.notificationsystem.repository;
 
 import com.nitishjoshi.notificationsystem.model.Notification;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.transaction.annotation.Transactional;
 
-public interface NotificationRepository extends JpaRepository<Notification, Long> {
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+/**
+ * Status changes are single UPDATE statements with the old status in the WHERE clause.
+ * Postgres lets only one of two racing updates match, so the row itself is the lock.
+ */
+public interface NotificationRepository extends JpaRepository<Notification, UUID> {
+
+    Optional<Notification> findByIdempotencyKey(String idempotencyKey);
+
+    /** Returns 1 if this consumer may send the notification, 0 if it is finished or somebody else has it. */
+    @Transactional
+    @Modifying(clearAutomatically = true)
+    @Query(nativeQuery = true, value = """
+            update notifications
+               set status = 'PROCESSING',
+                   locked_until = now() + make_interval(secs => :claimSeconds),
+                   updated_at = now()
+             where id = :id
+               and (status in ('PENDING', 'RETRYING')
+                    or (status = 'PROCESSING' and locked_until < now()))
+            """)
+    int claim(UUID id, int claimSeconds);
+
+    @Transactional
+    @Modifying(clearAutomatically = true)
+    @Query(nativeQuery = true, value = """
+            update notifications
+               set status = 'SENT', provider_message_id = :receipt, last_error = null,
+                   locked_until = null, sent_at = now(), updated_at = now()
+             where id = :id
+            """)
+    int markSent(UUID id, String receipt);
+
+    /** Always counts the try. If a duplicate has moved the row to the DLQ in the meantime, it stays there. */
+    @Transactional
+    @Modifying(clearAutomatically = true)
+    @Query(nativeQuery = true, value = """
+            update notifications
+               set status = case when status = 'PROCESSING' then 'RETRYING' else status end,
+                   retry_count = retry_count + 1, last_error = :error,
+                   locked_until = null, updated_at = now()
+             where id = :id and status <> 'SENT'
+            """)
+    int markFailed(UUID id, String error);
+
+    /** SENT stays SENT: a late duplicate on the DLQ must not hide a message that arrived. */
+    @Transactional
+    @Modifying(clearAutomatically = true)
+    @Query(nativeQuery = true, value = """
+            update notifications
+               set status = 'DLQ', locked_until = null, updated_at = now()
+             where id = :id and status not in ('SENT', 'DLQ')
+            """)
+    int markDead(UUID id);
+
+    @Transactional
+    @Modifying(clearAutomatically = true)
+    @Query(nativeQuery = true, value = """
+            update notifications
+               set status = 'PENDING', retry_count = 0, last_error = null, updated_at = now()
+             where id = :id and status = 'DLQ'
+            """)
+    int putBack(UUID id);
+
+    @Query(nativeQuery = true, value = """
+            select id from notifications
+             where channel = :channel and status = 'DLQ'
+             order by created_at limit :max
+            """)
+    List<UUID> findDead(String channel, int max);
+
+    @Query(nativeQuery = true, value = "select * from notifications order by created_at desc limit :max")
+    List<Notification> findNewest(int max);
+
+    interface StatusCount {
+        String getChannel();
+
+        String getStatus();
+
+        long getTotal();
+    }
+
+    @Query(nativeQuery = true, value = """
+            select channel, status, count(*) as total from notifications group by channel, status
+            """)
+    List<StatusCount> countByChannelAndStatus();
 }

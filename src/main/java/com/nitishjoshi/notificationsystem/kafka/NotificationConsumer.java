@@ -1,52 +1,42 @@
 package com.nitishjoshi.notificationsystem.kafka;
 
-import com.nitishjoshi.notificationsystem.model.Notification;
-import com.nitishjoshi.notificationsystem.model.NotificationStatus;
-import com.nitishjoshi.notificationsystem.repository.NotificationRepository;
-import com.nitishjoshi.notificationsystem.service.ChannelRouter;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import com.nitishjoshi.notificationsystem.service.DeliveryService;
+import org.springframework.kafka.annotation.DltHandler;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Service;
 
+import java.util.UUID;
+
+/** Three chefs, one per rail, each in its own consumer group. They all follow the same recipe. */
 @Service
 public class NotificationConsumer {
 
-    private static final Logger log = LoggerFactory.getLogger(NotificationConsumer.class);
+    private final DeliveryService deliveryService;
 
-    private final NotificationRepository notificationRepository;
-    private final ChannelRouter channelRouter;
-
-    public NotificationConsumer(NotificationRepository notificationRepository,
-            ChannelRouter channelRouter) {
-        this.notificationRepository = notificationRepository;
-        this.channelRouter = channelRouter;
+    public NotificationConsumer(DeliveryService deliveryService) {
+        this.deliveryService = deliveryService;
     }
 
-    @KafkaListener(topics = "notifications", groupId = "notification-service")
-    public void consume(String message) {
-        Long notificationId = Long.valueOf(message);
-        log.info("Received notification id {} from topic", notificationId);
+    @WithRetries
+    @KafkaListener(topics = Topics.EMAIL, groupId = "email-senders", concurrency = "${app.kafka.partitions}")
+    public void email(String message) {
+        deliveryService.deliver(UUID.fromString(message));
+    }
 
-        Notification notification = notificationRepository.findById(notificationId)
-                .orElseThrow(() -> new RuntimeException("Notification not found: " + notificationId));
+    @WithRetries
+    @KafkaListener(topics = Topics.SMS, groupId = "sms-senders", concurrency = "${app.kafka.partitions}")
+    public void sms(String message) {
+        deliveryService.deliver(UUID.fromString(message));
+    }
 
-        if (notification.getStatus() == NotificationStatus.SENT) {
-            log.info("Notification id {} already SENT, skipping duplicate", notificationId);
-            return;
-        }
+    @WithRetries
+    @KafkaListener(topics = Topics.PUSH, groupId = "push-senders", concurrency = "${app.kafka.partitions}")
+    public void push(String message) {
+        deliveryService.deliver(UUID.fromString(message));
+    }
 
-        try {
-            channelRouter.route(notification);
-        } catch (Exception e) {
-            notification.setRetryCount(notification.getRetryCount() + 1);
-            notificationRepository.save(notification);
-            throw e;
-        }
-
-        notification.setStatus(NotificationStatus.SENT);
-        notificationRepository.save(notification);
-
-        log.info("Notification id {} marked SENT", notificationId);
+    @DltHandler
+    public void dead(String message) {
+        deliveryService.giveUp(message);
     }
 }

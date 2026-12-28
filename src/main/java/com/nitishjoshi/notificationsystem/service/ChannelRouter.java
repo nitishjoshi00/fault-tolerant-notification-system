@@ -2,34 +2,53 @@ package com.nitishjoshi.notificationsystem.service;
 
 import com.nitishjoshi.notificationsystem.model.Notification;
 import com.nitishjoshi.notificationsystem.model.NotificationChannel;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import com.nitishjoshi.notificationsystem.provider.ChannelProvider;
+import com.nitishjoshi.notificationsystem.provider.RetryableDeliveryException;
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import org.springframework.stereotype.Service;
 
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Picks the provider for a channel. Spring hands over every ChannelProvider it finds,
+ * so this class doesn't change when a provider is added or swapped.
+ */
 @Service
 public class ChannelRouter {
 
-    private static final Logger log = LoggerFactory.getLogger(ChannelRouter.class);
+    private final Map<NotificationChannel, ChannelProvider> providers = new EnumMap<>(NotificationChannel.class);
+    private final ChannelSwitches switches;
+    private final Breakers breakers;
 
-    public void route(Notification notification) {
-        NotificationChannel channel = notification.getChannel();
-
-        switch (channel) {
-            case EMAIL -> sendEmail(notification);
-            case SMS -> sendSms(notification);
-            case PUSH -> sendPush(notification);
+    public ChannelRouter(List<ChannelProvider> providers, ChannelSwitches switches, Breakers breakers) {
+        for (ChannelProvider provider : providers) {
+            if (this.providers.put(provider.channel(), provider) != null) {
+                throw new IllegalStateException("Two providers for " + provider.channel());
+            }
         }
+        for (NotificationChannel channel : NotificationChannel.values()) {
+            if (!this.providers.containsKey(channel)) {
+                throw new IllegalStateException("No provider for " + channel);
+            }
+        }
+        this.switches = switches;
+        this.breakers = breakers;
     }
 
-    private void sendEmail(Notification notification) {
-        log.info("EMAIL sent to {} : {}", notification.getRecipient(), notification.getContent());
-    }
-
-    private void sendSms(Notification notification) {
-        log.info("SMS sent to {} : {}", notification.getRecipient(), notification.getContent());
-    }
-
-    private void sendPush(Notification notification) {
-        log.info("PUSH sent to {} : {}", notification.getRecipient(), notification.getContent());
+    /** Sends it and returns the provider's id for the message. */
+    public String route(Notification notification) {
+        NotificationChannel channel = notification.getChannel();
+        try {
+            return breakers.of(channel).executeSupplier(() -> {
+                if (!switches.isUp(channel)) {
+                    throw new RetryableDeliveryException(channel + " is switched off");
+                }
+                return providers.get(channel).send(notification);
+            });
+        } catch (CallNotPermittedException e) {
+            throw new RetryableDeliveryException(channel + " has failed too often, not calling it for a few seconds");
+        }
     }
 }
