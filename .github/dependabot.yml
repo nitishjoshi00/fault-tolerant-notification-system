@@ -1,0 +1,22 @@
+# Suggests updates as pull requests, so the tests run before anything changes. It starts working once it is on main.
+# A new release waits a week first: most hijacked packages are found within days. Security fixes don't wait.
+version: 2
+updates:
+  - package-ecosystem: maven
+    directory: /
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    groups:
+      small-updates: { update-types: [minor, patch] }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+  - package-ecosystem: docker
+    directory: /
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+  - package-ecosystem: docker-compose
+    directories: [/, /deploy]
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }

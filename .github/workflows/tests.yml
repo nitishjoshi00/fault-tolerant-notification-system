@@ -4,13 +4,21 @@ on:
   push:
   pull_request:
 
+# The build only has to read the code. If a tool in it is ever taken over, it can't change the repository.
+permissions:
+  contents: read
+
+# Actions are pinned to one exact commit, because a tag like "v7" can be moved to different code.
+# Dependabot suggests the new commit when there is a release.
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "25"
@@ -46,25 +54,30 @@ jobs:
     runs-on: ubuntu-latest
     needs: test
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Start the service
         run: |
-          printf 'SITE=:80\nDB_PASSWORD=ci-password\nADMIN_KEY=ci-admin-key\n' > deploy/.env
+          printf 'SITE=:80\nHTTPS_PORT=8443\nDB_PASSWORD=ci-password\nADMIN_KEY=ci-admin-key\n' > deploy/.env
           docker compose -f deploy/docker-compose.yml up -d --build
           for i in $(seq 60); do curl -fs localhost/service && break; sleep 3; done
 
       - name: Use it in a browser
         run: |
-          pip install --quiet playwright
+          pip install --quiet playwright==1.66.1
           python3 -m playwright install --with-deps chromium > /dev/null
           python3 e2e/page_test.py http://localhost ci-admin-key
+
+      - name: Kill Kafka, then the app, with messages on the way
+        run: python3 e2e/kill_test.py http://localhost
 
       - name: Logs
         if: failure()
         run: docker compose -f deploy/docker-compose.yml logs --tail 80 app
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: pictures
