@@ -10,7 +10,7 @@ os.makedirs('e2e/pictures', exist_ok=True)
 
 def code_for(email):
     """The code would arrive by email. Here we read it from the database."""
-    sql = f"select substring(content from 13 for 6) from notifications where recipient='{email}' and content like 'Your code%' order by created_at desc limit 1"
+    sql = f"select substring(content from 14 for 6) from notifications where recipient='{email}' and content like 'Your code%' order by created_at desc limit 1"
     out = subprocess.run(['docker', 'compose', '-f', 'deploy/docker-compose.yml', 'exec', '-T', 'postgres', 'psql', '-U', 'notifications', '-d', 'notificationdb', '-tAc', sql], capture_output=True, text=True, check=True)
     return out.stdout.strip()
 
