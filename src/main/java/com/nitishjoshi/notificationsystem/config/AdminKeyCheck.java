@@ -2,7 +2,6 @@ package com.nitishjoshi.notificationsystem.config;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.cors.CorsUtils;
 import org.springframework.web.servlet.HandlerInterceptor;
@@ -22,8 +21,8 @@ public class AdminKeyCheck implements HandlerInterceptor {
 
     private final byte[] key;
 
-    public AdminKeyCheck(@Value("${app.admin.key}") String key) {
-        this.key = key.getBytes(StandardCharsets.UTF_8);
+    public AdminKeyCheck(AppSettings settings) {
+        this.key = settings.admin().key().getBytes(StandardCharsets.UTF_8);
     }
 
     @Override

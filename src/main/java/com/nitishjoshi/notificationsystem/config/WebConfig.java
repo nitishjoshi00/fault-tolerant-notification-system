@@ -1,6 +1,5 @@
 package com.nitishjoshi.notificationsystem.config;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
@@ -12,8 +11,8 @@ public class WebConfig implements WebMvcConfigurer {
     private final String origin;
     private final AdminKeyCheck adminKeyCheck;
 
-    public WebConfig(@Value("${app.web.origin}") String origin, AdminKeyCheck adminKeyCheck) {
-        this.origin = origin;
+    public WebConfig(AppSettings settings, AdminKeyCheck adminKeyCheck) {
+        this.origin = settings.web().origin();
         this.adminKeyCheck = adminKeyCheck;
     }
 

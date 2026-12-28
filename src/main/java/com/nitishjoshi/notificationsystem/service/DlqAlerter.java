@@ -1,9 +1,9 @@
 package com.nitishjoshi.notificationsystem.service;
 
+import com.nitishjoshi.notificationsystem.config.AppSettings;
 import com.nitishjoshi.notificationsystem.model.Notification;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
@@ -21,8 +21,8 @@ public class DlqAlerter {
     private final String webhookUrl;
     private final RestClient http;
 
-    public DlqAlerter(@Value("${app.alerts.webhook-url}") String webhookUrl) {
-        this.webhookUrl = webhookUrl;
+    public DlqAlerter(AppSettings settings) {
+        this.webhookUrl = settings.alerts().webhookUrl();
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(Duration.ofSeconds(2));
         factory.setReadTimeout(Duration.ofSeconds(2));

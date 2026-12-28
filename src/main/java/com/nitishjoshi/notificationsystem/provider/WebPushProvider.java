@@ -2,13 +2,16 @@ package com.nitishjoshi.notificationsystem.provider;
 
 import com.nitishjoshi.notificationsystem.model.Notification;
 import com.nitishjoshi.notificationsystem.model.NotificationChannel;
+import jakarta.validation.constraints.NotBlank;
 import nl.martijndwars.webpush.Encoding;
 import nl.martijndwars.webpush.PushService;
 import nl.martijndwars.webpush.Subscription;
 import org.bouncycastle.jce.provider.BouncyCastleProvider;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.stereotype.Component;
+import org.springframework.validation.annotation.Validated;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -20,18 +23,21 @@ import java.util.concurrent.TimeUnit;
 /** Browser push. The recipient is the subscription JSON that the browser gave us when the visitor said yes. */
 @Component
 @ConditionalOnProperty(name = "app.provider.push", havingValue = "webpush")
+@EnableConfigurationProperties(WebPushProvider.Settings.class)
 public class WebPushProvider implements ChannelProvider {
+
+    @Validated
+    @ConfigurationProperties("app.push")
+    public record Settings(@NotBlank String publicKey, @NotBlank String privateKey, @NotBlank String subject) {
+    }
 
     private final PushService pushService;
     private final JsonMapper json;
 
-    public WebPushProvider(JsonMapper json,
-            @Value("${app.push.public-key}") String publicKey,
-            @Value("${app.push.private-key}") String privateKey,
-            @Value("${app.push.subject}") String subject) throws GeneralSecurityException {
+    public WebPushProvider(JsonMapper json, Settings settings) throws GeneralSecurityException {
         Security.addProvider(new BouncyCastleProvider());
         this.json = json;
-        this.pushService = new PushService(publicKey, privateKey, subject);
+        this.pushService = new PushService(settings.publicKey(), settings.privateKey(), settings.subject());
     }
 
     @Override

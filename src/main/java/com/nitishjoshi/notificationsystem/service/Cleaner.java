@@ -1,9 +1,9 @@
 package com.nitishjoshi.notificationsystem.service;
 
+import com.nitishjoshi.notificationsystem.config.AppSettings;
 import com.nitishjoshi.notificationsystem.repository.NotificationRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -16,9 +16,9 @@ public class Cleaner {
     private final NotificationRepository notifications;
     private final int keepDays;
 
-    public Cleaner(NotificationRepository notifications, @Value("${app.keep-days}") int keepDays) {
+    public Cleaner(NotificationRepository notifications, AppSettings settings) {
         this.notifications = notifications;
-        this.keepDays = keepDays;
+        this.keepDays = settings.keepDays();
     }
 
     @Scheduled(cron = "0 15 3 * * *")

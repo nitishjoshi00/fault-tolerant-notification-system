@@ -1,8 +1,7 @@
 package com.nitishjoshi.notificationsystem.service;
 
+import com.nitishjoshi.notificationsystem.config.AppSettings;
 import com.nitishjoshi.notificationsystem.model.NotificationChannel;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.core.env.Environment;
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
@@ -27,35 +26,24 @@ public class UsageLimits {
     }
 
     private final StringRedisTemplate redis;
-    private final Environment settings;
-    private final boolean enabled;
-    private final long perRecipient;
-    private final long codesPerVisitor;
+    private final AppSettings.Limits limits;
 
-    public UsageLimits(StringRedisTemplate redis, Environment settings,
-            @Value("${app.limits.enabled}") boolean enabled,
-            @Value("${app.limits.per-recipient-per-day}") long perRecipient,
-            @Value("${app.limits.codes-per-visitor-per-day}") long codesPerVisitor) {
+    public UsageLimits(StringRedisTemplate redis, AppSettings settings) {
         this.redis = redis;
-        this.settings = settings;
-        this.enabled = enabled;
-        this.perRecipient = perRecipient;
-        this.codesPerVisitor = codesPerVisitor;
+        this.limits = settings.limits();
     }
 
     public void check(NotificationChannel channel, String recipient) {
-        if (!enabled) {
+        if (!limits.enabled()) {
             return;
         }
-        long perMonth = settings.getRequiredProperty(
-                "app.limits.per-month." + channel.name().toLowerCase(), Long.class);
         String today = LocalDate.now(ZoneOffset.UTC).toString();
         String month = YearMonth.now(ZoneOffset.UTC).toString();
         try {
-            if (count("limit:day:" + today + ":" + Fingerprint.ofRecipient(recipient), Duration.ofDays(2)) > perRecipient) {
+            if (count("limit:day:" + today + ":" + Fingerprint.ofRecipient(recipient), Duration.ofDays(2)) > limits.perRecipientPerDay()) {
                 throw new LimitReachedException("This recipient has had enough messages for today");
             }
-            if (count("limit:month:" + month + ":" + channel, Duration.ofDays(32)) > perMonth) {
+            if (count("limit:month:" + month + ":" + channel, Duration.ofDays(32)) > limits.perMonth().get(channel)) {
                 throw new LimitReachedException("No more " + channel + " messages this month");
             }
         } catch (DataAccessException e) {
@@ -66,12 +54,12 @@ public class UsageLimits {
 
     /** Stops one visitor from sending codes to a long list of strangers. */
     public void checkVisitor(String ip) {
-        if (!enabled) {
+        if (!limits.enabled()) {
             return;
         }
         String today = LocalDate.now(ZoneOffset.UTC).toString();
         try {
-            if (count("limit:visitor:" + today + ":" + Fingerprint.of(network(ip)), Duration.ofDays(2)) > codesPerVisitor) {
+            if (count("limit:visitor:" + today + ":" + Fingerprint.of(network(ip)), Duration.ofDays(2)) > limits.codesPerVisitorPerDay()) {
                 throw new LimitReachedException("That's enough codes for one day");
             }
         } catch (DataAccessException e) {

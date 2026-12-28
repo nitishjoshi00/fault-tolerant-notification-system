@@ -1,8 +1,8 @@
 package com.nitishjoshi.notificationsystem.service;
 
+import com.nitishjoshi.notificationsystem.config.AppSettings;
 import com.nitishjoshi.notificationsystem.dto.NotificationRequest;
 import com.nitishjoshi.notificationsystem.model.NotificationChannel;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
@@ -37,15 +37,10 @@ public class Verifications {
     private final NotificationService notifications;
     private final boolean enabled;
 
-    public Verifications(StringRedisTemplate redis, NotificationService notifications,
-            @Value("${app.verify.enabled}") boolean enabled) {
+    public Verifications(StringRedisTemplate redis, NotificationService notifications, AppSettings settings) {
         this.redis = redis;
         this.notifications = notifications;
-        this.enabled = enabled;
-    }
-
-    public boolean isEnabled() {
-        return enabled;
+        this.enabled = settings.verify().enabled();
     }
 
     /** Sends a new code. It travels like any other notification, with the same retries. */

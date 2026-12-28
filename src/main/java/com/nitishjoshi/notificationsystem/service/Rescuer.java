@@ -1,8 +1,8 @@
 package com.nitishjoshi.notificationsystem.service;
 
+import com.nitishjoshi.notificationsystem.config.AppSettings;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -19,9 +19,9 @@ public class Rescuer {
     private final NotificationService notifications;
     private final int afterMinutes;
 
-    public Rescuer(NotificationService notifications, @Value("${app.rescue.after-minutes}") int afterMinutes) {
+    public Rescuer(NotificationService notifications, AppSettings settings) {
         this.notifications = notifications;
-        this.afterMinutes = afterMinutes;
+        this.afterMinutes = settings.rescue().afterMinutes();
     }
 
     @Scheduled(fixedDelayString = "${app.rescue.every-ms}", initialDelayString = "${app.rescue.every-ms}")

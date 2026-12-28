@@ -1,12 +1,12 @@
 package com.nitishjoshi.notificationsystem.service;
 
+import com.nitishjoshi.notificationsystem.config.AppSettings;
 import com.nitishjoshi.notificationsystem.model.Notification;
 import com.nitishjoshi.notificationsystem.model.NotificationStatus;
 import com.nitishjoshi.notificationsystem.provider.RetryableDeliveryException;
 import com.nitishjoshi.notificationsystem.repository.NotificationRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.util.UUID;
@@ -25,13 +25,13 @@ public class DeliveryService {
     private final int claimSeconds;
 
     public DeliveryService(NotificationRepository notifications, ChannelRouter router, RateLimiter rateLimiter,
-            DeliveryLedger ledger, DlqAlerter alerter, @Value("${app.delivery.claim-seconds}") int claimSeconds) {
+            DeliveryLedger ledger, DlqAlerter alerter, AppSettings settings) {
         this.notifications = notifications;
         this.router = router;
         this.rateLimiter = rateLimiter;
         this.ledger = ledger;
         this.alerter = alerter;
-        this.claimSeconds = claimSeconds;
+        this.claimSeconds = settings.delivery().claimSeconds();
     }
 
     /** Throws when the send failed. Spring Kafka sees the exception and moves the message to a retry topic. */

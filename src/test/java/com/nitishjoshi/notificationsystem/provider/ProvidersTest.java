@@ -67,7 +67,7 @@ class ProvidersTest {
     void emailGoesToResendWithTheNotificationIdAsIdempotencyKey() throws IOException {
         Notification n = notification(NotificationChannel.EMAIL, "sam@example.com");
 
-        assertThat(new ResendEmailProvider(url(), "re_test", "kitchen@example.com").send(n)).isEqualTo("resend-1");
+        assertThat(new ResendEmailProvider(new ResendEmailProvider.Settings(url(), "re_test", "kitchen@example.com")).send(n)).isEqualTo("resend-1");
 
         assertThat(path).isEqualTo("/emails");
         assertThat(headers.getFirst("Authorization")).isEqualTo("Bearer re_test");
@@ -79,7 +79,7 @@ class ProvidersTest {
 
     @Test
     void textGoesToTwilioAsAForm() {
-        assertThat(new TwilioSmsProvider(url(), "AC1", "secret", "+15005550006")
+        assertThat(twilio()
                 .send(notification(NotificationChannel.SMS, "+353871234567"))).isEqualTo("SM1");
 
         assertThat(path).isEqualTo("/2010-04-01/Accounts/AC1/Messages.json");
@@ -89,7 +89,7 @@ class ProvidersTest {
 
     @Test
     void aYesThatCannotBeReadIsStillAYes() {
-        TwilioSmsProvider sms = new TwilioSmsProvider(url(), "AC1", "secret", "+15005550006");
+        TwilioSmsProvider sms = twilio();
         for (String unreadable : new String[] {"<html>OK</html>", "", "{}", "{\"sid\":"}) {
             answerBody = unreadable;
             assertThat(sms.send(notification(NotificationChannel.SMS, "+353871234567"))).isEqualTo("accepted without an id");
@@ -101,7 +101,7 @@ class ProvidersTest {
     void aSlowYesIsWaitedFor() {
         answerAfterMs = 4_000; // the old limit was 3 seconds, and the next try then sent the same text again
 
-        assertThat(new TwilioSmsProvider(url(), "AC1", "secret", "+15005550006")
+        assertThat(twilio()
                 .send(notification(NotificationChannel.SMS, "+353871234567"))).isEqualTo("SM1");
     }
 
@@ -111,7 +111,8 @@ class ProvidersTest {
         KeyPair browser = p256();
         String subscription = "{\"endpoint\":\"%s/push/1\",\"keys\":{\"p256dh\":\"%s\",\"auth\":\"%s\"}}"
                 .formatted(url(), publicKey(browser), base64(new byte[16]));
-        WebPushProvider push = new WebPushProvider(new JsonMapper(), publicKey(ours), privateKey(ours), "mailto:me@example.com");
+        WebPushProvider push = new WebPushProvider(new JsonMapper(),
+                new WebPushProvider.Settings(publicKey(ours), privateKey(ours), "mailto:me@example.com"));
 
         push.send(notification(NotificationChannel.PUSH, subscription));
 
@@ -123,7 +124,7 @@ class ProvidersTest {
 
     @Test
     void onlyFailuresThatTimeCanFixAreRetried() {
-        ResendEmailProvider email = new ResendEmailProvider(url(), "re_test", "kitchen@example.com");
+        ResendEmailProvider email = new ResendEmailProvider(new ResendEmailProvider.Settings(url(), "re_test", "kitchen@example.com"));
         Notification n = notification(NotificationChannel.EMAIL, "sam@example.com");
 
         answer = 503;
@@ -134,6 +135,10 @@ class ProvidersTest {
         assertThatThrownBy(() -> email.send(n)).isInstanceOf(PermanentDeliveryException.class);
         server.stop(0);
         assertThatThrownBy(() -> email.send(n)).isInstanceOf(RetryableDeliveryException.class);
+    }
+
+    private TwilioSmsProvider twilio() {
+        return new TwilioSmsProvider(new TwilioSmsProvider.Settings(url(), "AC1", "secret", "+15005550006"));
     }
 
     private String url() {
