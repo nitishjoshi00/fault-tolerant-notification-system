@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en-IE">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Friday night at the pizza shop</title>
+<meta name="claude:search" content="A notification system told as a pizza kitchen at night. Three ovens stand for email, text and push. Scrolling follows one Friday night: an order is written down, goes on the rail, the oven dies, and the ticket ends up on a tray and comes back. Then the visitor runs the kitchen, sends orders, switches ovens off and reads the receipt of every try. Portfolio project with Kafka, Spring Boot and Postgres.">
+<meta name="description" content="A notification system on Kafka, told as a pizza shop on a Friday night. Switch an oven off and see that no order gets lost.">
+<meta name="theme-color" content="#071d19">
+<meta name="api" content="">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M3 7q13-7 26 0L16 30z' fill='%23f5c04a'/%3E%3Cpath d='M2 8q14-8 28 0l-2 3q-12-6-24 0z' fill='%23c9732e'/%3E%3Ccircle cx='12' cy='14' r='2.6' fill='%23c93224'/%3E%3Ccircle cx='19' cy='17' r='2.6' fill='%23c93224'/%3E%3C/svg%3E">
+<link rel="preload" as="image" href="kitchen-on.webp">
+<link rel="stylesheet" href="style.css">
+<script>document.documentElement.classList.add('js')</script>
+</head>
+<body>
+<header class="top">
+  <a class="name" href="#night">Nitish's kitchen</a>
+  <nav aria-label="Main"><a href="#shift">Your shift</a><a href="#screen">Order screen</a><a href="https://github.com/nitishjoshi00/fault-tolerant-notification-system">Code</a></nav>
+</header>
+<main>
+<section id="night" aria-label="The story of one Friday night">
+  <div class="pin">
+    <div class="says">
+      <article class="beat on" data-time="19:00">
+        <h1>Friday night, and the oven just died.</h1>
+        <p>This is my notification system, told as a pizza shop. The ovens are email, text and push. One can go out in the middle of the rush, and still no order gets lost.</p>
+        <p class="go"><a class="btn hot" href="#shift">Run the kitchen</a><a class="btn" href="https://github.com/nitishjoshi00/fault-tolerant-notification-system">Read the code</a></p>
+      </article>
+      <article class="beat" data-time="19:02">
+        <h2>The phone rings. Write it down first.</h2>
+        <p>The order goes on the screen and its ticket on the spike, in one move. Only then does the caller hear "got it". If the shop burns down a second later, the order is still written down.</p>
+        <p class="tech"><b>In the code</b> One Postgres transaction saves the row and an outbox ticket. The API answers 202.</p>
+      </article>
+      <article class="beat" data-time="19:03">
+        <h2>Every oven has its own rail.</h2>
+        <p>The ticket moves from the spike to the rail above its oven. When the text oven is slow, the emails don't stand in line behind it.</p>
+        <p class="tech"><b>In the code</b> Three Kafka topics, three consumer groups. Only the order number travels.</p>
+      </article>
+      <article class="beat" data-time="19:10">
+        <h2>Two chefs reach for one ticket.</h2>
+        <p>It happens, and in Kafka it happens often. Whoever calls "mine" on the order screen first gets it. The other one puts it down, so nobody receives the same pizza twice.</p>
+        <p class="tech"><b>In the code</b> One UPDATE with the old status in its WHERE. Postgres lets a single chef win.</p>
+      </article>
+      <article class="beat" data-time="19:42">
+        <h2>The email oven goes out.</h2>
+        <p>The ticket gets a hook on the wall and another try after 2 seconds, then 4, then 8. The rail keeps moving in the meantime. Texts don't notice a thing.</p>
+        <p class="tech"><b>In the code</b> Retry topics. In my first version the whole rail waited, so one bad address held up everybody behind it.</p>
+      </article>
+      <article class="beat" data-time="19:43">
+        <h2>Four tries, then the tray.</h2>
+        <p>An order that failed four times goes on the red tray, where everybody can see it, and the manager gets told. It is late. It isn't lost.</p>
+        <p class="tech"><b>In the code</b> The dead letter queue, an alert, and a line for every try.</p>
+      </article>
+      <article class="beat" data-time="20:15">
+        <h2>The oven is back. So is every order.</h2>
+        <p>The manager puts the whole tray back on the rail with one button, and the pizzas go out of the door.</p>
+        <p class="tech"><b>In the code</b> One admin call requeues a channel and starts the count again from zero.</p>
+      </article>
+      <article class="beat play" data-time="now">
+        <h2>Your shift</h2>
+        <form id="order" novalidate>
+          <fieldset class="seg"><legend class="hide">Send it by</legend>
+            <label><input type="radio" name="channel" value="EMAIL" id="c-email" checked><span>Email</span></label>
+            <label><input type="radio" name="channel" value="SMS" id="c-sms"><span>Text</span></label>
+            <label><input type="radio" name="channel" value="PUSH" id="c-push"><span>Push</span></label>
+          </fieldset>
+          <div class="line"><label class="hide" for="to" id="to-label">Email address</label><input id="to" name="to" autocomplete="off" inputmode="email" placeholder="sam@example.com" maxlength="254"><button class="btn hot" type="submit">Send it</button></div>
+          <p id="note" role="status"></p>
+        </form>
+        <div class="tricks" aria-label="Make trouble">
+          <button type="button" data-do="ten">Send ten</button><button type="button" data-do="twice">Same order twice</button><button type="button" data-do="wrong">Wrong number</button><button type="button" data-do="chef">Chef walks out</button>
+        </div>
+      </article>
+    </div>
+    <div class="clock" aria-hidden="true"><svg viewBox="-50 -50 100 100"><circle r="47" class="rim"/><circle r="41" class="face"/><g class="ticks"></g><path class="h" d="M0 6V-22"/><path class="m" d="M0 8V-33"/><circle r="3.4" class="pin-c"/></svg><span></span></div>
+    <div class="slip" aria-live="off"><p class="empty">Send an order and its receipt prints here.</p></div>
+    <div id="stage">
+      <div class="room"><img class="lit" src="kitchen-on.webp" alt="A pizza kitchen at night: green tiles, three ovens marked Email, Text and Push, a counter with a red telephone, and a door open to the street." width="3000" height="1500">
+        <img class="dead" data-c="EMAIL" alt="" width="3000" height="1500"><img class="dead" data-c="SMS" alt="" width="3000" height="1500"><img class="dead" data-c="PUSH" alt="" width="3000" height="1500">
+        <canvas id="life" aria-hidden="true"></canvas>
+        <button class="oven" data-c="EMAIL" aria-pressed="true">Email oven</button><button class="oven" data-c="SMS" aria-pressed="true">Text oven</button><button class="oven" data-c="PUSH" aria-pressed="true">Push oven</button>
+        <div id="tickets" aria-hidden="true"></div>
+      </div>
+      <div class="tray"><p><b id="n-tray">0</b> on the tray</p><button type="button" id="back" class="btn hot" hidden>Put them back</button><p class="sum" id="sum"></p></div>
+    </div>
+  </div>
+</section>
+
+<section id="screen">
+  <div class="wrap">
+    <h2>The order screen</h2>
+    <p class="lead">Postgres, in other words. When the rail and the screen disagree, the screen is right. Tap an order to see every try.</p>
+    <div class="cols"><div class="tablebox"><table><thead><tr><th>Order</th><th>To</th><th>Tries</th><th>Status</th></tr></thead><tbody id="rows"></tbody></table></div><div class="slip big"><p class="empty">Pick an order.</p></div></div>
+  </div>
+</section>
+
+<section id="promise">
+  <div class="wrap two">
+    <div><h2>What I promise you</h2><p>An order we said yes to ends in one of two places: delivered, or on the tray with a name and a reason. A message that Kafka delivers twice goes out once.</p></div>
+    <div><h2>And what I can't</h2><p>If a chef drops dead after the text went out and before he wrote it down, the next chef sends it again. For email the provider spots the copy. For texts it doesn't, so once in a blue moon somebody gets two.</p></div>
+  </div>
+</section>
+
+<section id="asked">
+  <div class="wrap">
+    <h2>Questions you might have</h2>
+    <details><summary>Why Kafka, when a table and a loop would do?</summary><p>For this many orders a table would do, honestly. I wanted messages that stay after they're read, so I can replay them, and consumers I can add without touching the rest. And I wanted to learn it properly by breaking it.</p></details>
+    <details><summary>Is it exactly once?</summary><p>No. With an outside company at the other end it can't be. It is at least once, with a claim in Postgres that throws the copies away.</p></details>
+    <details><summary>What happens when Redis goes down?</summary><p>The speed limit lets everything through, because sending a bit fast beats sending nothing. The spending caps refuse, because without a counter somebody could run up a bill.</p></details>
+    <details><summary>How do you know it works?</summary><p>The tests run the whole service with a real Postgres and Redis and an in-memory Kafka. They make a provider fail four times, deliver a message twice, slip in a broken one, and then put the tray back.</p></details>
+    <p class="made">Java 17, Spring Boot, Kafka, PostgreSQL, Redis, Docker. <a href="https://github.com/nitishjoshi00/fault-tolerant-notification-system">The code is on GitHub</a>, and <a href="https://nitishjoshi.netlify.app">the rest of my work is here</a>.</p>
+  </div>
+</section>
+</main>
+<footer><p>Made by Nitish Joshi in Ireland.</p></footer>
+<script src="kitchen.js"></script><script src="http.js"></script><script src="chef-frames.js"></script><script src="stage.js"></script><script src="app.js"></script>
+</body>
+</html>

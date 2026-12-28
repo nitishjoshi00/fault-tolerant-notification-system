@@ -71,6 +71,12 @@ Set these as environment variables. Keys never go in the code.
 
 Also set `LIMITS_ENABLED=true`. It allows 3 messages a day per person and 50 texts a month, and only Irish mobile numbers are accepted.
 
+## The front end
+
+`web/` is a plain HTML page that tells the story of one Friday night and then lets you run the kitchen. Open it with any static server, for example `python3 -m http.server 5173 -d web`.
+
+By itself it runs a copy of the rules in the browser (`web/kitchen.js`) and sends nothing. To use the real service, put its address in `<meta name="api" content="http://localhost:8080">` in `web/index.html`. Switching ovens and putting orders back need the admin key, and the page has no way to enter one yet.
+
 ## API
 
 | Call | What it does |
