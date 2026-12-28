@@ -3,15 +3,19 @@ package com.nitishjoshi.notificationsystem.model;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
-import lombok.Data;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 import java.time.Instant;
 import java.util.UUID;
 
+/**
+ * Only getters. Lombok's @Data would also write a toString() with the address and the message in it, ready for
+ * the first log line that prints a notification, and setters that go around the SQL in NotificationRepository.
+ */
 @Entity
 @Table(name = "notifications")
-@Data
+@Getter
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor

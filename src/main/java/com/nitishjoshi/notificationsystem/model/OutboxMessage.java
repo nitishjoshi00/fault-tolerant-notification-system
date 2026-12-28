@@ -3,7 +3,7 @@ package com.nitishjoshi.notificationsystem.model;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
-import lombok.Data;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 import java.time.Instant;
@@ -12,7 +12,7 @@ import java.util.UUID;
 /** A ticket that has been written down but may not be on the rail yet. */
 @Entity
 @Table(name = "outbox")
-@Data
+@Getter
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor

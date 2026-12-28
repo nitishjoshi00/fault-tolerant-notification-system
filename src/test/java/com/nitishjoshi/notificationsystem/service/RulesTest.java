@@ -1,5 +1,6 @@
 package com.nitishjoshi.notificationsystem.service;
 
+import com.nitishjoshi.notificationsystem.model.Notification;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -66,6 +67,13 @@ class RulesTest {
         assertThat(rules.problem(PUSH, subscription("https://fcm.googleapis.com/fcm/send/abc"))).isNull();
         assertThat(rules.problem(PUSH, subscription("https://web.push.apple.com/abc"))).isNull();
         assertThat(rules.problem(PUSH, "not json")).isNotNull();
+    }
+
+    @Test
+    void aNotificationInALogLineShowsNobodysAddress() {
+        Notification n = Notification.builder().recipient("sam@example.com").content("Your code is 123456").build();
+
+        assertThat("Could not send " + n).doesNotContain("sam@example.com").doesNotContain("123456");
     }
 
     @Test
