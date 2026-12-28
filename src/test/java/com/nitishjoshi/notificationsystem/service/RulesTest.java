@@ -38,6 +38,16 @@ class RulesTest {
         assertThat(rules.problem(SMS, "0871234567")).isNotNull();
     }
 
+    @Test
+    void oneSmsIsOnePaidText() {
+        assertThat(SmsText.problem("a".repeat(160))).isNull();
+        assertThat(SmsText.problem("a".repeat(161))).contains("160").contains("161");
+        assertThat(SmsText.problem("€".repeat(80))).isNull();       // takes the room of two
+        assertThat(SmsText.problem("€".repeat(81))).contains("162");
+        assertThat(SmsText.problem("🍕" + "a".repeat(68))).isNull(); // the emoji itself counts as two
+        assertThat(SmsText.problem("🍕" + "a".repeat(69))).contains("70").contains("71");
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {
             "http://fcm.googleapis.com/fcm/send/x",

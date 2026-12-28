@@ -65,9 +65,15 @@ public class NotificationService {
         return earlier;
     }
 
-    /** If two requests with the same key race, the unique column lets only one in and the other gets an exception. */
-    @Transactional
-    public Notification accept(NotificationRequest request, String idempotencyKey) {
+    private record Text(String subject, String content) {
+    }
+
+    /** Throws if the message can't be sent the way it is written. Ask before counting it against a limit. */
+    public void check(NotificationRequest request) {
+        write(request);
+    }
+
+    private Text write(NotificationRequest request) {
         String subject = request.subject();
         String content = request.content();
         if (request.template() != null) {
@@ -80,14 +86,25 @@ public class NotificationService {
                 throw new IllegalArgumentException("The filled-in template is too long");
             }
         }
+        String problem = request.channel() == NotificationChannel.SMS ? SmsText.problem(content) : null;
+        if (problem != null) {
+            throw new IllegalArgumentException(problem);
+        }
+        return new Text(subject, content);
+    }
+
+    /** If two requests with the same key race, the unique column lets only one in and the other gets an exception. */
+    @Transactional
+    public Notification accept(NotificationRequest request, String idempotencyKey) {
+        Text text = write(request);
         Instant now = Instant.now();
         // Flush now: the outbox row points at this one, so Postgres has to know it first.
         Notification saved = notifications.saveAndFlush(Notification.builder()
                 .id(UUID.randomUUID())
                 .recipient(request.recipient())
                 .channel(request.channel())
-                .subject(subject)
-                .content(content)
+                .subject(text.subject())
+                .content(text.content())
                 .status(NotificationStatus.PENDING)
                 .idempotencyKey(idempotencyKey)
                 .requestHash(idempotencyKey == null ? null : hash(request))

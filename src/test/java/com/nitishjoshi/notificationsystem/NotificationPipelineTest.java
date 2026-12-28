@@ -123,6 +123,12 @@ class NotificationPipelineTest extends RealStack {
     }
 
     @Test
+    void aTextThatWouldBeBilledAsSeveralIsRefused() throws Exception {
+        request("+353871234567", "SMS", "a".repeat(161), UUID.randomUUID().toString()).andExpect(status().isBadRequest());
+        request("sam@example.com", "EMAIL", "a".repeat(161), UUID.randomUUID().toString()).andExpect(status().isAccepted());
+    }
+
+    @Test
     void channelThatKeepsFailingIsTriedFourTimesThenSentToTheDlqAndCanBePutBack() throws Exception {
         doThrow(new RetryableDeliveryException("Resend answered 503"))
                 .when(channelRouter).route(argThat(to("bounce@example.com")));

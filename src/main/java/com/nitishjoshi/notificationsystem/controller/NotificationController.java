@@ -63,6 +63,7 @@ public class NotificationController {
         if (problem != null) {
             throw new IllegalArgumentException(problem);
         }
+        service.check(request);
         verifications.require(request.channel(), request.recipient(), token);
         usageLimits.check(request.channel(), request.recipient());
         try {
