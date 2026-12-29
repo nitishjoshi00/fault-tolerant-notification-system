@@ -43,6 +43,33 @@ def flight(page, name):
     for i, s in enumerate(shots):
         sheet.paste(s, (i % 8 * w, i // 8 * h))
     sheet.save(f'{here}/pictures/{name}-flight.jpg', quality=82)
+    page.evaluate("document.querySelectorAll('.hello, .shade, .say').forEach(e => e.style.display = '')")  # everything back, or the next tests see another page than a visitor
+
+
+COVERED = """() => [...document.querySelectorAll('button, a, input, select, textarea, summary, [role=button]')].filter(b => {
+    const r = b.getBoundingClientRect(), s = getComputedStyle(b); if (!r.width || s.visibility !== 'visible' || b.disabled || b.closest('.steps-text article:not(.on)')) return false;
+    const x = r.x + r.width / 2, y = r.y + r.height / 2; if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) return false;
+    const top = document.elementFromPoint(x, y); return top && !b.contains(top) && !top.contains(b) && !top.closest('header.top, .card, .view, #tour');
+}).map(b => { const r = b.getBoundingClientRect(), t = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return `"${b.textContent.trim().slice(0, 30)}" lies under ${t.tagName} ${t.className}`; })"""
+
+
+def uncovered(page, name):
+    """Scrolls through the whole page like a visitor. Nothing, visible or not, may lie on top of a button."""
+    page.evaluate('scrollTo(0, 0)')
+    page.wait_for_timeout(600)
+    height, step = page.evaluate('[document.body.scrollHeight - innerHeight, innerHeight * .4]')
+    y, found = 0, set()
+    while y < height + step:
+        page.evaluate(f'scrollTo(0, {y})')
+        page.wait_for_timeout(350)
+        found.update(page.evaluate(COVERED))
+        y += step
+    page.evaluate("scrollTo(0, document.querySelector('#cabin').offsetTop)")
+    page.wait_for_function("document.querySelector('#stage').dataset.at === 'cabin'")
+    page.wait_for_timeout(900)
+    found.update(page.evaluate(COVERED))
+    assert not found, f'{name}: covered buttons: {found}'
+    print(f'{name}: every button can be reached')
 
 
 def finish(page, service):
@@ -53,7 +80,7 @@ def finish(page, service):
 
 def cabin(page, name):
     news, known = page.locator('#news'), page.locator('#know')
-    page.locator('#tell').click()
+    page.locator('#tell').tap() if name == 'phone' else page.locator('#tell').click()
     expect(news).to_contain_text('All 180 are saved')
     page.locator('#panel [data-do=SMS]').click()
     expect(news).to_contain_text('four tries')
@@ -279,6 +306,7 @@ with sync_playwright() as p:
         page.goto(url)
         page.evaluate("document.documentElement.style.scrollBehavior = 'auto'")
         flight(page, name)
+        uncovered(page, name)
         page.evaluate("scrollTo(0, document.querySelector('#cabin').offsetTop)")
         page.wait_for_function("document.querySelector('#stage').dataset.at === 'cabin'")
         cabin(page, name)
