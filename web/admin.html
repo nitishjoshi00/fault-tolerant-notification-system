@@ -1,27 +1,21 @@
 <!DOCTYPE html>
 <html lang="en-IE">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
-<title>The manager's office</title>
-<link rel="icon" href="icon-192.png"><link rel="stylesheet" href="style.css">
-<style>
-body{background:var(--cream);color:var(--ink);color-scheme:light}main{max-width:1180px;margin:auto;padding:28px clamp(16px,4vw,48px) 70px}h1{font-size:clamp(30px,4vw,46px)}h2{font-size:27px;margin:38px 0 12px}
-#in{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px;align-items:end}#in label{font-weight:700;display:grid;gap:6px;flex:1 1 260px;max-width:420px}#in input{height:46px;border:2px solid var(--ink);border-radius:6px;padding:0 12px;background:#fff;font-size:16px}
-#says{min-height:1.5em;margin-top:10px;font-weight:600}#says.bad{color:#a3271b}
-.ch{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.ch article{background:#fff;border-radius:8px;padding:18px;display:grid;gap:12px;align-content:start}.ch h3{font:400 26px/1 Shrikhand,serif;margin:0}.ch dl{display:grid;grid-template-columns:1fr auto;gap:4px 12px;margin:0;font-size:16px}.ch dd{margin:0;font:500 16px/1.5 Till,monospace;text-align:right}.ch .off{background:#fbe3a8}
-.ch .btn{border-color:var(--ink);color:var(--ink)}.ch .btn:hover{background:#1d151112}.ch .btn.hot{border-color:var(--tomato);color:#fff}.ch .btn.hot:hover{background:#b32a1d}.ch .btn:disabled{opacity:.45;cursor:default}
-.box{overflow-x:auto;background:#fff;border-radius:8px;padding:14px 16px}td{padding:10px 12px 10px 0!important;font-size:13.5px}td:first-child button{padding:0}#one p{margin-top:6px}[hidden]{display:none!important}
-@media(max-width:760px){.ch{grid-template-columns:1fr}table{min-width:560px}}
-</style>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><meta name="theme-color" content="#0c171b">
+<title>Operations desk</title>
+<link rel="icon" href="icon-192.png"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="admin.css">
 </head>
-<body><main>
-<h1>The manager's office</h1>
-<form id="in"><label for="key">Admin key<input id="key" type="password" autocomplete="off" required></label><button class="btn hot">Open</button></form>
-<p id="says" role="status"></p>
+<body class="ops">
+<header><h1>Operations desk</h1><p id="says" role="status">Everything the system sent, and everything it couldn't.</p></header>
+<main>
+<form id="in"><label for="key">Admin key</label><div class="row"><input id="key" type="password" autocomplete="off" required><button class="btn hot">Open</button></div></form>
 <div id="office" hidden>
-  <div class="ch" id="channels"></div>
-  <h2>Newest messages</h2><div class="box"><table><thead><tr><th>Id</th><th>Channel</th><th>To</th><th>Status</th><th>Failed tries</th><th>Last problem</th></tr></thead><tbody id="new"></tbody></table></div>
-  <div id="one" hidden><h2>One message</h2><div class="box"><ol id="tries"></ol><button type="button" class="btn hot" id="again" hidden>Put it back</button></div></div>
-  <h2>Who did what</h2><div class="box"><table><thead><tr><th>When</th><th>What</th><th>Detail</th></tr></thead><tbody id="log"></tbody></table></div>
+  <section class="chs" id="channels" aria-label="Channels"></section>
+  <div class="split">
+    <section><h2>Newest messages</h2><div class="box"><table><thead><tr><th>Id</th><th>Channel</th><th>To</th><th>Status</th><th>Failed</th><th>Last problem</th></tr></thead><tbody id="new"></tbody></table><p class="none" id="none">Nothing sent yet.</p></div></section>
+    <aside id="one"><h2>One message</h2><div class="box"><p class="none" id="pick">Press an id to see every try.</p><ol id="tries"></ol><button type="button" class="btn hot" id="again" hidden>Send it again</button></div></aside>
+  </div>
+  <section><h2>Who did what</h2><div class="box"><table><thead><tr><th>When</th><th>What</th><th>Detail</th></tr></thead><tbody id="log"></tbody></table></div></section>
 </div>
-</main><script src="real.js"></script><script src="admin.js"></script></body></html>
+</main>
+<script src="service.js"></script><script src="real.js"></script><script src="admin.js"></script></body></html>

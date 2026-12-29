@@ -2,141 +2,137 @@
 <html lang="en-IE">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Friday night at the pizza shop</title>
-<meta name="claude:search" content="Try-it page for a notification system. A computer, a phone and a tablet stand on a kitchen counter: send a test email, text or push with demo details and watch it arrive, or break a service and see the retries. Below, the same system is told as a pizza kitchen on a Friday night with three ovens, and the visitor can run it. Portfolio project with Kafka, Spring Boot and Postgres.">
-<meta name="description" content="Send a test email, text or push and watch it arrive. Then break a service and see that no message gets lost.">
-<meta name="theme-color" content="#071d19">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The gate just changed. A notification system by Nitish Joshi</title>
+<meta name="description" content="180 passengers have to hear that their gate moved. Send the messages, break the system, and see that nobody is forgotten. Built with Kafka, Spring Boot and PostgreSQL by Nitish Joshi.">
+<meta name="theme-color" content="#8fa3ad">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M3 7q13-7 26 0L16 30z' fill='%23f5c04a'/%3E%3Cpath d='M2 8q14-8 28 0l-2 3q-12-6-24 0z' fill='%23c9732e'/%3E%3Ccircle cx='12' cy='14' r='2.6' fill='%23c93224'/%3E%3Ccircle cx='19' cy='17' r='2.6' fill='%23c93224'/%3E%3C/svg%3E">
-<link rel="preload" as="image" href="counter.webp">
+<link rel="icon" href="icon-192.png">
+<link rel="preload" as="font" type="font/woff2" href="fonts/mona.woff2" crossorigin>
+<link rel="preload" as="image" href="img/hero-t.webp" media="(max-aspect-ratio: 82/100)">
+<link rel="preload" as="image" href="img/hero-d.webp" media="(min-aspect-ratio: 82/100)">
 <link rel="stylesheet" href="style.css">
 <script>document.documentElement.classList.add('js')</script>
 </head>
 <body>
+<a class="skip" href="#proof">Skip to the test results</a>
 <header class="top">
-  <a class="name" href="#try">Nitish's kitchen</a>
-  <nav aria-label="Main"><a href="#try">Try it</a><a href="#night">How it works</a><a href="https://github.com/nitishjoshi00/fault-tolerant-notification-system">Code</a></nav>
+  <a class="me" href="#top">Nitish Joshi</a>
+  <nav aria-label="Main"><a href="#cabin">Try it</a><a href="#floor">How it works</a><a href="#proof">Proof</a><a href="https://github.com/nitishjoshi00/fault-tolerant-notification-system">Code</a></nav>
 </header>
 <main>
-<section id="try">
-  <div class="ask">
-    <h1>Send a test message. Watch it arrive.</h1>
-    <div class="how"><div class="mode" role="group" aria-label="Practice or real"><button type="button" data-m="practice" aria-pressed="true">Practice</button><button type="button" data-m="real" aria-pressed="false" disabled>For real</button></div><p id="explain" role="status">Pick a device and press its button. The names and numbers are made up, so nothing leaves this page.</p></div>
-    <div class="write"><label for="words">Your message</label><input id="words" maxlength="80" autocomplete="off" value="Your pizza is ready to collect."><button type="button" class="btn hot" id="all">Send to all three</button></div>
-  </div>
-  <div class="desk">
-    <div class="pick" role="group" aria-label="Which device"><button type="button" data-c="EMAIL" aria-pressed="true">Computer</button><button type="button" data-c="SMS" aria-pressed="false">Phone</button><button type="button" data-c="PUSH" aria-pressed="false">Tablet</button></div>
-    <article class="dev pickd" data-c="EMAIL">
-      <div class="body laptop"><img src="laptop.webp" alt="" width="1300" height="988"><div class="scr mail"><header><b>Inbox</b><span class="cnt">0 new</span></header><div class="list"><p class="none">No mail yet. Press "Send email".</p></div></div></div>
-      <div class="ctl"><h2>Computer</h2><label class="hide" for="a-email">Test email address</label><input id="a-email" value="sam@example.com" autocomplete="off" inputmode="email" maxlength="60"><button type="button" class="btn hot send">Send email</button><ol class="steps"><li>Saved</li><li>In line</li><li>Sending</li><li>Arrived</li></ol><p class="now" role="status">Ready.</p><button type="button" class="cut" aria-pressed="false">Break the email service</button></div>
-    </article>
-    <article class="dev" data-c="SMS">
-      <div class="body phone"><img src="phone.webp" alt="" width="620" height="880"><div class="scr text"><header><i>19:42</i><b>Kitchen</b></header><div class="list"><p class="none">No texts yet.</p></div></div></div>
-      <div class="ctl"><h2>Phone</h2><label class="hide" for="a-sms">Test mobile number</label><input id="a-sms" value="+353870000114" autocomplete="off" inputmode="tel" maxlength="16"><button type="button" class="btn hot send">Send text</button><ol class="steps"><li>Saved</li><li>In line</li><li>Sending</li><li>Arrived</li></ol><p class="now" role="status">Ready.</p><button type="button" class="cut" aria-pressed="false">Break the text service</button></div>
-    </article>
-    <article class="dev" data-c="PUSH">
-      <div class="body tablet"><img src="tablet.webp" alt="" width="1140" height="828"><div class="scr push"><time>19:42</time><small>Monday 28 December</small><div class="list"></div></div></div>
-      <div class="ctl"><h2>Tablet</h2><label class="hide" for="a-push">Test device</label><input id="a-push" value="Sam's tablet" readonly><button type="button" class="btn hot send">Send push</button><ol class="steps"><li>Saved</li><li>In line</li><li>Sending</li><li>Arrived</li></ol><p class="now" role="status">Ready.</p><button type="button" class="cut" aria-pressed="false">Break the push service</button></div>
-    </article>
-  </div>
-  <p class="more"><a href="#night">See what happens in between</a></p>
-</section>
-<section id="night" aria-label="The story of one Friday night">
-  <div class="pin">
-    <div class="says">
-      <article class="beat on" data-time="19:00">
-        <h2>Friday night, and the oven just died.</h2>
-        <p>Here is what happened between your click and the screen, told as a pizza shop. Every message is an order. The three ovens are email, text and push.</p>
-        <p class="go"><a class="btn hot" href="#shift">Skip to the kitchen</a><a class="btn" href="https://github.com/nitishjoshi00/fault-tolerant-notification-system">Read the code</a></p>
-      </article>
-      <article class="beat" data-time="19:02">
-        <h2>The phone rings. Write it down first.</h2>
-        <p>The order goes on the screen and its ticket on the spike, in one move. Only then does the caller hear "got it". If the shop burns down a second later, the order is still written down.</p>
-        <p class="tech"><b>In the code</b> One Postgres transaction saves the row and an outbox ticket. The API answers 202.</p>
-      </article>
-      <article class="beat" data-time="19:03">
-        <h2>Every oven has its own rail.</h2>
-        <p>The ticket moves from the spike to the rail above its oven. When the text oven is slow, the emails don't stand in line behind it.</p>
-        <p class="tech"><b>In the code</b> Three Kafka topics, three consumer groups. Only the order number travels.</p>
-      </article>
-      <article class="beat" data-time="19:10">
-        <h2>Two chefs reach for one ticket.</h2>
-        <p>It happens, and in Kafka it happens often. Whoever calls "mine" on the order screen first gets it. The other one puts it down, so nobody receives the same pizza twice.</p>
-        <p class="tech"><b>In the code</b> One UPDATE with the old status in its WHERE. Postgres lets a single chef win.</p>
-      </article>
-      <article class="beat" data-time="19:42">
-        <h2>The email oven goes out.</h2>
-        <p>The ticket gets a hook on the wall and another try after 2 seconds, then 4, then 8. The rail keeps moving in the meantime. Texts don't notice a thing.</p>
-        <p class="tech"><b>In the code</b> Retry topics. In my first version the whole rail waited, so one bad address held up everybody behind it.</p>
-      </article>
-      <article class="beat" data-time="19:43">
-        <h2>Four tries, then the tray.</h2>
-        <p>An order that failed four times goes on the red tray, where everybody can see it, and the manager gets told. It is late. It isn't lost.</p>
-        <p class="tech"><b>In the code</b> The dead letter queue, an alert, and a line for every try.</p>
-      </article>
-      <article class="beat" data-time="20:15">
-        <h2>The oven is back. So is every order.</h2>
-        <p>The manager puts the whole tray back on the rail with one button, and the pizzas go out of the door.</p>
-        <p class="tech"><b>In the code</b> One admin call requeues a channel and starts the count again from zero.</p>
-      </article>
-      <article class="beat play" data-time="now">
-        <h2>Your shift</h2>
-        <form id="order" novalidate>
-          <fieldset class="seg"><legend class="hide">Send it by</legend>
-            <label><input type="radio" name="channel" value="EMAIL" id="c-email" checked><span>Email</span></label>
-            <label><input type="radio" name="channel" value="SMS" id="c-sms"><span>Text</span></label>
-            <label><input type="radio" name="channel" value="PUSH" id="c-push"><span>Push</span></label>
-          </fieldset>
-          <div class="line"><label class="hide" for="to" id="to-label">Email address</label><input id="to" name="to" autocomplete="off" inputmode="email" placeholder="sam@example.com" maxlength="254"><button class="btn hot" type="submit">Send it</button></div>
-          <p id="note" role="status"></p>
-        </form>
-        <div class="tricks" aria-label="Make trouble">
-          <button type="button" data-do="ten">Send ten</button><button type="button" data-do="twice">Same order twice</button><button type="button" data-do="wrong">Wrong number</button><button type="button" data-do="chef">Chef walks out</button>
-        </div>
-      </article>
+
+<section id="top" aria-label="Gate 22">
+  <div id="stage">
+    <picture><source srcset="img/hero-t.webp" media="(max-aspect-ratio: 82/100)" width="1200" height="2460"><img class="plate" src="img/hero-d.webp" alt="A white and red plane at gate 22 before sunrise. The ground is wet and the stairs, carts and crew are ready, but no passengers have come." width="2400" height="1350" fetchpriority="high"></picture>
+    <canvas id="sky" aria-hidden="true"></canvas><canvas id="sparks" aria-hidden="true"></canvas><div class="shade" aria-hidden="true"></div>
+
+    <div class="hello">
+      <h1>The gate just changed. <span>180 people don't know yet.</span></h1>
+      <div class="intro"><p>I built the system that tells them, by email, text or push. When a part of it breaks, nobody gets forgotten. Go ahead and break it.</p>
+      <p class="go"><a class="btn hot" href="#cabin" id="start">Tell the passengers</a><a class="btn" href="#proof">See the test results</a></p></div>
     </div>
-    <div class="clock" aria-hidden="true"><svg viewBox="-50 -50 100 100"><circle r="47" class="rim"/><circle r="41" class="face"/><g class="ticks"></g><path class="h" d="M0 6V-22"/><path class="m" d="M0 8V-33"/><circle r="3.4" class="pin-c"/></svg><span></span></div>
-    <div class="slip" aria-live="off"><p class="empty">Send an order and its receipt prints here.</p></div>
-    <div id="stage">
-      <div class="room"><img class="lit" loading="lazy" src="kitchen-on.webp" alt="A pizza kitchen at night: green tiles, three ovens marked Email, Text and Push, a counter with a red telephone, and a door open to the street." width="3000" height="1500">
-        <img class="dead" data-c="EMAIL" alt="" width="3000" height="1500"><img class="dead" data-c="SMS" alt="" width="3000" height="1500"><img class="dead" data-c="PUSH" alt="" width="3000" height="1500">
-        <canvas id="life" aria-hidden="true"></canvas>
-        <button class="oven" data-c="EMAIL" aria-pressed="true">Email oven</button><button class="oven" data-c="SMS" aria-pressed="true">Text oven</button><button class="oven" data-c="PUSH" aria-pressed="true">Push oven</button>
-        <div id="tickets" aria-hidden="true"></div>
+    <p class="say" data-from=".22" data-to=".50">Every empty seat is somebody at the wrong gate.</p>
+    <p class="say" data-from=".56" data-to=".86"><b class="PUSH">90</b> have the app. <b class="EMAIL">60</b> get an email. <b class="SMS">30</b> get a text.</p>
+
+    <div class="cab" id="cab">
+      <div class="score"><output id="know">0</output><div><p class="of">of 180 know</p>
+        <dl><div class="PUSH"><dt>Push</dt><dd id="n-PUSH">0 / 90</dd></div><div class="EMAIL"><dt>Email</dt><dd id="n-EMAIL">0 / 60</dd></div><div class="SMS"><dt>Text</dt><dd id="n-SMS">0 / 30</dd></div></dl></div></div>
+      <div class="desk-bar">
+        <div class="talk"><p class="news" id="news" role="status">Tap a seat to see who sits there.</p><p class="go"><button type="button" class="btn hot" id="tell">Tell all 180</button><button type="button" class="btn" id="back" hidden>Send again</button></p></div>
+        <fieldset class="panel" id="panel"><legend>Now break something</legend>
+          <button type="button" class="key" data-do="SMS" aria-pressed="true"><span>Text<br>company</span><i></i></button>
+          <button type="button" class="key" data-do="KAFKA" aria-pressed="true"><span>Kafka</span><i></i></button>
+          <button type="button" class="key" data-do="SERVER" aria-pressed="true"><span>Server</span><i></i></button>
+          <button type="button" class="key act" data-do="TWICE"><span>Send it<br>twice</span><i></i></button>
+          <button type="button" class="key act" data-do="WRONG"><span>Wrong<br>number</span><i></i></button>
+        </fieldset>
       </div>
-      <div class="tray"><p><b id="n-tray">0</b> on the tray</p><button type="button" id="back" class="btn hot" hidden>Put them back</button><p class="sum" id="sum"></p></div>
+      <div class="ticket" id="ticket" hidden><button type="button" class="x" aria-label="Close">×</button><p class="seat"></p><p class="who"></p><ol></ol></div>
     </div>
   </div>
+  <div id="cabin" class="anchor"></div>
 </section>
 
-<section id="screen">
+<section id="devices">
+  <div class="view"><div class="set">
+    <img src="img/desk.webp" loading="lazy" width="2400" height="1350" alt="A computer, a phone and a tablet on a wooden table by the window of the gate. The plane is outside.">
+    <div class="scr mail" data-c="EMAIL"><header><b>Inbox</b><span class="cnt">No new mail</span></header><div class="list"></div></div>
+    <div class="scr text" data-c="SMS"><header><time></time><b>Gate desk</b></header><div class="list"></div></div>
+    <div class="scr push" data-c="PUSH"><time></time><small></small><div class="list"></div></div>
+  </div></div>
+  <div class="says"><h2>Now be the passenger.</h2><p id="explain" role="status">Pick a device and send yourself the news. The addresses are made up, so nothing leaves this page.</p>
+    <div class="mode" role="group" aria-label="Practice or real"><button type="button" data-m="practice" aria-pressed="true">Practice</button><button type="button" data-m="real" aria-pressed="false" disabled>For real</button></div></div>
+  <form class="ask" id="ask" novalidate>
+    <div class="row fields"><div class="tabs" role="group" aria-label="Which device"><button type="button" data-c="EMAIL" aria-pressed="true">Computer</button><button type="button" data-c="SMS" aria-pressed="false">Phone</button><button type="button" data-c="PUSH" aria-pressed="false">Tablet</button></div>
+      <div class="field"><label for="to" id="to-label">Email address</label><input id="to" autocomplete="off" maxlength="254"></div><div class="field wide"><label for="words">Message</label><input id="words" maxlength="160" autocomplete="off" value="Your gate changed. Please go to gate 22."></div><button class="btn hot" id="send">Send email</button></div>
+    <div class="row code" id="proofrow" hidden><div class="field"><label for="code">Six digit code</label><input id="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></div><button type="button" class="btn" id="confirm">Confirm</button></div>
+    <div class="row three"><ol class="steps" id="steps"><li>Saved</li><li>In line</li><li>Sending</li><li>Arrived</li></ol><p id="now" role="status">Ready.</p><button type="button" class="link" id="cut" aria-pressed="false">Switch the email company off</button><button type="button" class="link" id="all">Send to all three</button></div>
+  </form>
+</section>
+
+<section id="floor" aria-label="How it works">
+  <div class="pin">
+    <div class="hall" id="hall"><img class="bg" src="img/hall.webp" loading="lazy" width="3200" height="1664" alt="A sorting hall under the airport. A belt leads from the API past the PostgreSQL shelves to three Kafka belts, through Redis, Claim and Breaker, to three doors: email, text and push. A loop marked Retry waits 2, 4 and 8 seconds, and a cage is marked DLQ."><canvas id="trays" aria-hidden="true"></canvas><img class="fg" src="img/hall-front.webp" loading="lazy" width="3200" height="1664" alt=""><canvas id="glow" aria-hidden="true"></canvas></div>
+    <div class="veil" aria-hidden="true"></div>
+    <div class="steps-text">
+      <article class="on"><h2>Under the floor</h2><p>Every message is a tray on a belt. I built this hall to follow the rules of my Java code one by one, so what you see happen here is what happens on the server.</p><p class="go"><a class="btn" href="#play">Skip to the switches</a></p></article>
+      <article><h3>First it gets written down</h3><p>The message is saved before the airline hears "ok", so if the power goes a second later, it's still there.</p><p class="tech">One PostgreSQL transaction saves the message and a ticket in the outbox. The API answers 202.</p></article>
+      <article><h3>Three belts</h3><p>Email, text and push each have their own. When the text company is slow, the emails don't have to stand behind it.</p><p class="tech">Three Kafka topics with three consumers each. Only the id of the message travels.</p></article>
+      <article><h3>Not too fast</h3><p>The text company takes one message a second, and blocks people who push. So we don't. Each tray waits at the gate until it's allowed through.</p><p class="tech">A token bucket in Redis, shared by every copy of the app. Waiting doesn't count as a failed try.</p></article>
+      <article><h3>"This one is mine"</h3><p>Kafka can deliver the same message twice. Whoever claims it in the database first may send it, and the other one stops.</p><p class="tech">One SQL update that only one consumer can win. A claim runs out after 13 seconds, in case its owner died.</p></article>
+      <article><h3>The breaker</h3><p>If half the calls to a company fail, there's no point in ringing it all day. We stop for 5 seconds, then two messages go ahead and test the line.</p><p class="tech">Resilience4j, with one breaker for each channel.</p></article>
+      <article><h3>Try again, later</h3><p>A failed tray takes the front belt and waits 2, then 4, then 8 seconds. The ones behind it carry on.</p><p class="tech">Retry topics. In my first version the whole belt stood still while one message waited.</p></article>
+      <article><h3>The cage</h3><p>After four tries the tray is locked up, with the reason on it, and I get an alert. Nothing is thrown away.</p><p class="tech">The dead letter queue. One admin call sends the whole cage round again.</p></article>
+      <article class="play"><div class="desk-bar"><div class="talk"><h3>Your turn</h3><p class="line" id="floor-line" role="status">Send some trays, then switch something off.</p>
+          <p class="go"><button type="button" class="btn hot" id="twenty">Send 20 trays</button><button type="button" class="btn" id="cage" hidden>Empty the cage</button></p></div>
+        <fieldset class="panel" id="panel2"><legend>Switches</legend>
+          <button type="button" class="key" data-do="EMAIL" aria-pressed="true"><span>Email<br>company</span><i></i></button>
+          <button type="button" class="key" data-do="SMS" aria-pressed="true"><span>Text<br>company</span><i></i></button>
+          <button type="button" class="key" data-do="PUSH" aria-pressed="true"><span>Push<br>company</span><i></i></button>
+          <button type="button" class="key" data-do="KAFKA" aria-pressed="true"><span>Kafka</span><i></i></button>
+          <button type="button" class="key" data-do="SERVER" aria-pressed="true"><span>Server</span><i></i></button>
+        </fieldset></div></article>
+    </div>
+    <ol class="rail" aria-hidden="true"></ol>
+  </div>
+  <div id="play" class="anchor"></div>
+</section>
+
+<section id="proof">
   <div class="wrap">
-    <h2>The order screen</h2>
-    <p class="lead">Postgres, in other words. When the rail and the screen disagree, the screen is right. Tap an order to see every try.</p>
-    <div class="cols"><div class="tablebox"><table><thead><tr><th>Order</th><th>To</th><th>Tries</th><th>Status</th></tr></thead><tbody id="rows"></tbody></table></div><div class="slip big"><p class="empty">Pick an order.</p></div></div>
+    <h2>I killed it on purpose.</h2>
+    <p class="lead">A test starts the whole system, kills Kafka, and later kills the app halfway through 200 messages. Then it counts.</p>
+    <dl class="sum"><div><dt>sent</dt><dd>300</dd></div><div><dt>lost</dt><dd>0</dd></div><div><dt>sent twice</dt><dd>0</dd></div></dl>
+    <figure class="runs" aria-label="What happened in the test">
+      <div class="run"><h3>Kafka killed</h3><div class="lane"><span class="dead" style="--a:0;--b:.44"><b>Kafka is dead</b>All 100 messages are still accepted. The slowest answer took 0.02 seconds.</span><span class="flow" style="--a:.44;--b:1"><b>Kafka is back</b>All 100 have arrived 19 seconds later.</span></div></div>
+      <div class="run"><h3>App killed</h3><div class="lane"><span class="flow" style="--a:0;--b:.2"><b>39 sent</b></span><span class="dead" style="--a:.2;--b:.44"><b>The app is dead</b>161 are still waiting.</span><span class="flow" style="--a:.44;--b:1"><b>The app is back</b>All 161 have arrived 51 seconds later. Kafka takes 45 of those to be sure that the old one is gone.</span></div></div>
+      <figcaption>From the run on 28 December 2026. It runs again on GitHub after every change. <a href="https://github.com/nitishjoshi00/fault-tolerant-notification-system/actions">See the runs</a></figcaption>
+    </figure>
+    <div class="two">
+      <article><h3>A bug I found</h3><p>I sent 200 texts at once, and 25 were given up. Nothing was wrong with them. They had waited so long in the line for the text company that the system counted it as failing.</p><p>Now waiting is only waiting, and all 200 arrive.</p></article>
+      <article><h3>What I can't promise</h3><p>If the app dies after a text went out and before that's written down, the text goes out again. Email companies notice the copy. Text companies don't.</p><p>So it's "at least once", never "exactly once".</p></article>
+    </div>
+    <figure class="code"><figcaption><h3>The part everything hangs on</h3><p>Two consumers can hold the same message. PostgreSQL lets one of them win this update. The other gets 0 rows and stops.</p></figcaption>
+<pre><code>update notifications
+   set status = 'PROCESSING',
+       locked_until = now() + make_interval(secs =&gt; :claimSeconds),
+       updated_at = now()
+ where id = :id
+   and (status in ('PENDING', 'RETRYING')
+        or (status = 'PROCESSING' and locked_until &lt; now()))</code></pre></figure>
+    <p class="made">Java 25, Spring Boot 4.2, Kafka, PostgreSQL, Redis, Resilience4j, Docker and GitHub Actions. 52 tests run against a real PostgreSQL and Redis.</p>
+    <p class="go"><a class="btn hot" href="https://github.com/nitishjoshi00/fault-tolerant-notification-system">Read the code</a></p>
   </div>
 </section>
 
-<section id="promise">
-  <div class="wrap two">
-    <div><h2>What I promise you</h2><p>An order we said yes to ends in one of two places: delivered, or on the tray with a name and a reason. A message that Kafka delivers twice goes out once.</p></div>
-    <div><h2>And what I can't</h2><p>If a chef drops dead after the text went out and before he wrote it down, the next chef sends it again. For email the provider spots the copy. For texts it doesn't, so once in a blue moon somebody gets two.</p></div>
-  </div>
-</section>
-
-<section id="asked">
-  <div class="wrap">
-    <h2>Questions you might have</h2>
-    <details><summary>Why Kafka, when a table and a loop would do?</summary><p>For this many orders a table would do, honestly. I wanted messages that stay after they're read, so I can replay them, and consumers I can add without touching the rest. And I wanted to learn it properly by breaking it.</p></details>
-    <details><summary>Is it exactly once?</summary><p>No. With an outside company at the other end it can't be. It is at least once, with a claim in Postgres that throws the copies away.</p></details>
-    <details><summary>What happens when Redis goes down?</summary><p>The speed limit lets everything through, because sending a bit fast beats sending nothing. The spending caps refuse, because without a counter somebody could run up a bill.</p></details>
-    <details><summary>How do you know it works?</summary><p>The tests run the whole service with a real Postgres and Redis and an in-memory Kafka. They make a provider fail four times, deliver a message twice, slip in a broken one, and then put the tray back.</p></details>
-    <p class="made">Java 25, Spring Boot, Kafka, PostgreSQL, Redis, Docker. <a href="https://github.com/nitishjoshi00/fault-tolerant-notification-system">The code is on GitHub</a>, and <a href="https://nitishjoshi.netlify.app">the rest of my work is here</a>.</p>
-  </div>
+<section id="end">
+  <div class="last"><img class="plate" src="img/end.webp" loading="lazy" width="2400" height="1350" alt="Gate 22 after sunrise. The stand is empty and a member of the ground crew waves."><img class="jet" src="img/end-jet.webp" loading="lazy" width="1800" height="900" alt="The plane climbs away.">
+    <div class="bye"><h2 id="bye">Gate 22 is empty.</h2><p>I'm Nitish Joshi, an associate software engineer at Liberty IT in Dublin. I work with Java, Spring Boot, Kafka and AWS.</p>
+      <p class="go"><a class="btn hot" href="mailto:nitish.joshi.dev@gmail.com">Email me</a><a class="btn" href="https://linkedin.com/in/nitishjoshi01">LinkedIn</a><a class="btn" href="https://nitishjoshi.netlify.app">My other work</a></p></div>
+    <p class="small">The airline and its passengers are made up. No real flight is behind any message here. Real addresses and messages are deleted after 7 days.</p></div>
 </section>
 </main>
-<footer><p>Made by Nitish Joshi in Ireland. Real messages and addresses are deleted after 7 days.</p></footer>
-<script src="kitchen.js"></script><script src="chef-frames.js"></script><script src="real.js"></script><script src="try.js"></script><script src="stage.js"></script><script src="app.js"></script>
+<script src="service.js"></script><script src="real.js"></script><script src="cabin.js"></script><script src="devices.js"></script><script src="floor.js"></script><script src="page.js"></script>
 </body>
 </html>

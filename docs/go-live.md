@@ -54,7 +54,7 @@ The service allows 50 texts a month, codes included. Change `app.limits.per-mont
 ## 6. Before you share the link
 
 - Send yourself one of each, on a real phone.
-- Switch a channel off in the office, send one, wait for the DLQ, and put it back.
+- Switch a channel off on the dashboard, send one, wait for the DLQ, and send it again.
 - Set `ALERT_WEBHOOK_URL`, so you hear about the DLQ.
 - Copy the database somewhere every night: `docker compose exec postgres pg_dump -U notifications notificationdb`.
 

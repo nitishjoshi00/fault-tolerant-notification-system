@@ -6,18 +6,23 @@ Sends email, SMS and push messages, and keeps every one of them when something b
 
 Java 25, Spring Boot 4.2, Kafka, PostgreSQL, Redis, Docker.
 
-## The idea, as a pizza shop
+![The page: 180 seats on a plane fill up as their messages arrive](docs/page.webp)
 
-| In the shop | In the code |
+## The idea, in one flight
+
+A flight moves to gate 22, and 180 passengers have to hear about it: 90 by push, 60 by email and 30 by text. A lost message is an empty seat.
+
+| On the page | In the code |
 |---|---|
-| The person on the phone writes the order down | `NotificationController` saves the row, answers 202 |
-| The spike where new tickets wait | the `outbox` table and `OutboxRelay` |
-| The ticket rails, one per oven | the topics `notifications.email`, `.sms`, `.push` |
-| The chefs | `NotificationConsumer`, three per channel |
-| "Mine!" | `claim()`, one UPDATE that only one chef can win |
-| The order screen everyone trusts | Postgres |
-| The tray for orders that went wrong | the DLQ topics and status `DLQ` |
-| The manager who puts them back | `POST /admin/channels/EMAIL/requeue` |
+| The airline hands in 180 messages | `NotificationController` saves each row and answers 202 |
+| The shelves where every message has a copy | Postgres, with the `outbox` table and `OutboxRelay` |
+| The three belts | the topics `notifications.email`, `.sms`, `.push`, with three consumers each |
+| The gate that lets one tray through at a time | `RateLimiter`, a token bucket in Redis |
+| "This one is mine" | `claim()`, one UPDATE that only one consumer can win |
+| The switch that stops calls to a dead company | `Breakers`, Resilience4j |
+| The front belt: 2, 4 and 8 seconds | the retry topics, see `WithRetries` |
+| The cage | the DLQ topics and status `DLQ` |
+| "Send the 30 again" | `POST /admin/channels/SMS/requeue` |
 
 ## What happens to a message
 
@@ -70,10 +75,12 @@ curl -X POST localhost:8080/admin/channels/EMAIL/requeue -H "$K"
 
 The app serves the page in `web/` itself, at `localhost:8080`.
 
-- **Practice:** a computer, a phone and a tablet get demo messages from a copy of the rules in the browser. You can break each service. Nothing is sent.
-- **For real:** your own inbox, phone and browser. You prove with a six digit code that an address is yours.
-- **How it works:** the same system told as a pizza kitchen on a Friday night.
+- **The cabin:** tell 180 passengers that their gate changed, then switch off the text company, Kafka or the whole server and see who still gets the news. It runs a copy of the Java rules in the browser (`web/service.js`), and nothing is sent.
+- **The devices:** a computer, a phone and a tablet. In practice they get demo messages. For real, it's your own inbox, phone and browser, after you have proved with a six digit code that an address is yours. A real message always says that it's a test and that no flight is behind it.
+- **Under the floor:** the same rules as trays on belts, one step at a time, with switches at the end.
 - **`/admin.html`:** the dashboard. Counts, breakers, every try, switches, and putting messages back. It asks for the admin key.
+
+The page is plain HTML, CSS and JavaScript without a build step. Its scenes were modelled and rendered in Blender.
 
 ## API
 
@@ -97,7 +104,7 @@ The app serves the page in `web/` itself, at `localhost:8080`.
 Every push runs two jobs on GitHub:
 
 1. 52 tests with a real Postgres and Redis and an in-memory Kafka. A provider that keeps failing, a message that arrives twice, a consumer that dies while sending, a lost ticket, wrong codes, bad settings, and the exact requests that Resend, Twilio and the push services get.
-2. The files in `deploy/` start the whole service, and a real browser asks for a code, sends a message, switches email off, watches the DLQ, and puts the message back. Then `e2e/kill_test.py` kills Kafka and sends 100 messages, starts it again, sends 200 more and kills the app halfway. All 300 have to arrive.
+2. The files in `deploy/` start the whole service, and a real browser asks for a code, sends a message, switches email off, watches the DLQ, and puts the message back. `e2e/frames_test.py` looks at all 64 pictures of the flight and presses every button, on a laptop and a phone size. Then `e2e/kill_test.py` kills Kafka and sends 100 messages, starts it again, sends 200 more and kills the app halfway. All 300 have to arrive.
 
 No test sends a real email, text or push. That needs keys.
 

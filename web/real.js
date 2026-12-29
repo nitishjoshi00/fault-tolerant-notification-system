@@ -1,14 +1,16 @@
-/* The real service. RealKitchen has the same shape as Kitchen, so the devices can't tell them apart. */
+/* The real service. RealService has the same shape as Service, so the devices can't tell them apart. */
 (() => {
-  const AT = { PENDING: 'rail', PROCESSING: 'oven', RETRYING: 'hook', SENT: 'gone', DLQ: 'tray' };
+  const AT = { PENDING: 'topic', PROCESSING: 'sending', RETRYING: 'retry', SENT: 'done', DLQ: 'dlq' };
+  /* Somebody reads this on their own phone, so it has to say that no real flight is meant. */
+  const TEST = { EMAIL: '\n\nThis is a test from Nitish Joshi\'s notification project. You asked for it on the page. No real flight is behind it.', SMS: ' (Test from nitishjoshi.netlify.app, no real flight)', PUSH: ' (Test, no real flight)' };
   const call = async (method, path, body, headers = {}) => {
     const r = await fetch(path, { method, headers: { ...(body && { 'Content-Type': 'application/json' }), ...headers }, body: body && JSON.stringify(body) });
     const text = await r.text(); let data = null; try { data = text ? JSON.parse(text) : null; } catch { /* not JSON: a proxy or a plain web server answered */ }
     if (!r.ok) throw Object.assign(new Error((data && data.detail) || 'The service answered ' + r.status + '. Try again in a minute.'), { status: r.status }); return data;
   };
 
-  class RealKitchen {
-    constructor(service) { this.service = service; this.orders = []; this.events = []; this.now = 0; this.tokens = {}; this.ovens = Object.fromEntries(['EMAIL', 'SMS', 'PUSH'].map(c => [c, { up: true }])); this.busy = false; this.wait = 0; }
+  class RealService {
+    constructor(service) { this.service = service; this.messages = []; this.events = []; this.now = 0; this.tokens = {}; this.channels = Object.fromEntries(['EMAIL', 'SMS', 'PUSH'].map(c => [c, { up: true }])); this.busy = false; this.wait = 0; }
     drain() { const e = this.events; this.events = []; return e; }
 
     /* proof that an address is yours */
@@ -26,17 +28,17 @@
     }
 
     async send({ channel, to, text }) {
-      const n = await call('POST', 'notifications', { channel, recipient: channel === 'PUSH' ? this.subscription : to, subject: 'Test from Nitish\'s kitchen', content: text }, { 'Idempotency-Key': crypto.randomUUID(), ...(this.tokens[channel] && { 'X-Recipient-Token': this.tokens[channel].token }) });
-      const o = { id: n.id, channel, to, text, status: 'PENDING', at: 'spike', fails: 0, created: this.now, since: this.now }; this.orders.push(o); return o;
+      const n = await call('POST', 'notifications', { channel, recipient: channel === 'PUSH' ? this.subscription : to, subject: 'Test: your gate changed', content: text + TEST[channel] }, { 'Idempotency-Key': crypto.randomUUID(), ...(this.tokens[channel] && { 'X-Recipient-Token': this.tokens[channel].token }) });
+      const m = { id: n.id, channel, to, text, status: 'PENDING', at: 'outbox', fails: 0, created: this.now, since: this.now }; this.messages.push(m); return m;
     }
     tick(ms) { this.now += ms; this.wait -= ms; if (this.wait <= 0 && !this.busy) { this.wait = 500; this.look(); } }
     async look() { // follows only our own messages, by their ids
-      const open = this.orders.filter(o => o.at !== 'gone').slice(-30); if (!open.length) return; this.busy = true;
+      const open = this.messages.filter(m => m.at !== 'done').slice(-30); if (!open.length) return; this.busy = true;
       try {
-        for (const n of await call('GET', 'notifications?ids=' + open.map(o => o.id).join())) {
-          const o = open.find(q => q.id === n.id); if (o.status !== n.status) o.since = this.now;
-          Object.assign(o, { status: n.status, at: AT[n.status], fails: n.retryCount, next: this.now + 1000 * 2 ** n.retryCount - (Date.now() - Date.parse(n.updatedAt)), problem: n.lastError });
-          if (n.status === 'SENT') this.events.push({ type: 'sent', order: o });
+        for (const n of await call('GET', 'notifications?ids=' + open.map(m => m.id).join())) {
+          const m = open.find(q => q.id === n.id); if (m.status !== n.status) m.since = this.now;
+          Object.assign(m, { status: n.status, at: AT[n.status], fails: n.retryCount, next: this.now + 1000 * 2 ** n.retryCount - (Date.now() - Date.parse(n.updatedAt)), problem: n.lastError });
+          if (n.status === 'SENT') this.events.push({ type: 'sent', m });
         }
       } catch (e) { console.info('No answer from the service.', e.message); this.wait = 2000; }
       this.busy = false;
@@ -44,5 +46,5 @@
   }
   /** Null when this page has no service behind it, for example in a preview. */
   const findService = async () => { try { const s = await call('GET', 'service'); return s && s.real ? s : null; } catch { return null; } };
-  Object.assign(window.Pizza = window.Pizza || {}, { RealKitchen, findService, call });
+  Object.assign(window.Gate = window.Gate || {}, { RealService, findService, call, TEST });
 })();
