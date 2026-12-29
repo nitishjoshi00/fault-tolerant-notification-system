@@ -60,7 +60,7 @@ jobs:
 
       - name: Start the service
         run: |
-          printf 'SITE=:80\nHTTPS_PORT=8443\nDB_PASSWORD=ci-password\nADMIN_KEY=ci-admin-key\n' > deploy/.env
+          printf 'SITE=:80\nSITE_URL=http://localhost\nHTTPS_PORT=8443\nDB_PASSWORD=ci-password\nADMIN_KEY=ci-admin-key\n' > deploy/.env
           docker compose -f deploy/docker-compose.yml up -d --build
           for i in $(seq 60); do curl -fs localhost/service && break; sleep 3; done
 

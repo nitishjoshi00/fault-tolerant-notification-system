@@ -4,6 +4,7 @@ import com.nitishjoshi.notificationsystem.model.Notification;
 import com.nitishjoshi.notificationsystem.model.NotificationChannel;
 import com.nitishjoshi.notificationsystem.provider.ChannelProvider;
 import com.nitishjoshi.notificationsystem.provider.RetryableDeliveryException;
+import com.nitishjoshi.notificationsystem.provider.SimulatedProvider;
 import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import org.springframework.stereotype.Service;
 
@@ -19,6 +20,8 @@ import java.util.Map;
 public class ChannelRouter {
 
     private final Map<NotificationChannel, ChannelProvider> providers = new EnumMap<>(NotificationChannel.class);
+    /** For demo accounts. They use everything up to this point, and here their messages stop. */
+    private final Map<NotificationChannel, ChannelProvider> demo = new EnumMap<>(NotificationChannel.class);
     private final ChannelSwitches switches;
     private final Breakers breakers;
 
@@ -32,6 +35,7 @@ public class ChannelRouter {
             if (!this.providers.containsKey(channel)) {
                 throw new IllegalStateException("No provider for " + channel);
             }
+            demo.put(channel, new SimulatedProvider(channel));
         }
         this.switches = switches;
         this.breakers = breakers;
@@ -45,7 +49,7 @@ public class ChannelRouter {
                 if (!switches.isUp(channel)) {
                     throw new RetryableDeliveryException(channel + " is switched off");
                 }
-                return providers.get(channel).send(notification);
+                return (notification.isSimulated() ? demo : providers).get(channel).send(notification);
             });
         } catch (CallNotPermittedException e) {
             throw new RetryableDeliveryException(channel + " has failed too often, not calling it for a few seconds");

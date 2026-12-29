@@ -8,9 +8,7 @@ import org.springframework.stereotype.Service;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.security.SecureRandom;
 import java.time.Duration;
-import java.util.Base64;
 import java.util.Map;
 
 /**
@@ -32,7 +30,6 @@ public class Verifications {
     private static final Duration TOKEN_LIFE = Duration.ofDays(1);
     private static final int MAX_GUESSES = 5;
 
-    private final SecureRandom random = new SecureRandom();
     private final StringRedisTemplate redis;
     private final NotificationService notifications;
     private final boolean enabled;
@@ -45,7 +42,7 @@ public class Verifications {
 
     /** Sends a new code. It travels like any other notification, with the same retries. */
     public void start(NotificationChannel channel, String recipient) {
-        String code = "%06d".formatted(random.nextInt(1_000_000));
+        String code = "%06d".formatted(Secrets.below(1_000_000));
         String key = key(channel, recipient);
         redis.opsForValue().set(key, Fingerprint.of(key + code), CODE_LIFE);
         redis.delete(key + ":guesses");
@@ -70,9 +67,7 @@ public class Verifications {
             throw new NotVerifiedException("That's not the code we sent.");
         }
         redis.delete(key);
-        byte[] bytes = new byte[32];
-        random.nextBytes(bytes);
-        String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+        String token = Secrets.next(32);
         redis.opsForValue().set("token:" + Fingerprint.of(token), key, TOKEN_LIFE);
         return token;
     }

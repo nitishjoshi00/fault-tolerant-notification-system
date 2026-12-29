@@ -40,6 +40,9 @@ public class Notification {
     private String providerMessageId;
     private String idempotencyKey;
     private String requestHash;
+    private UUID mailingId;
+    private UUID receiverId;
+    private boolean simulated;
     private Instant createdAt;
     private Instant updatedAt;
     private Instant sentAt;

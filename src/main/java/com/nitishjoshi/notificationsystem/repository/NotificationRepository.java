@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -50,7 +51,7 @@ public interface NotificationRepository extends JpaRepository<Notification, UUID
                set status = case when status = 'PROCESSING' then 'RETRYING' else status end,
                    retry_count = retry_count + 1, last_error = :error,
                    locked_until = null, updated_at = now()
-             where id = :id and status <> 'SENT'
+             where id = :id and status not in ('SENT', 'BOUNCED')
             """)
     int markFailed(UUID id, String error);
 
@@ -60,9 +61,19 @@ public interface NotificationRepository extends JpaRepository<Notification, UUID
     @Query(nativeQuery = true, value = """
             update notifications
                set status = 'DLQ', locked_until = null, updated_at = now()
-             where id = :id and status not in ('SENT', 'DLQ')
+             where id = :id and status not in ('SENT', 'BOUNCED', 'DLQ')
             """)
     int markDead(UUID id);
+
+    /** The company that took the message says that it never arrived. Only they know which one, by their own id for it. */
+    @Transactional
+    @Modifying(clearAutomatically = true)
+    @Query(nativeQuery = true, value = """
+            update notifications
+               set status = 'BOUNCED', last_error = :reason, updated_at = now()
+             where provider_message_id = :receipt and status = 'SENT'
+            """)
+    int markBounced(String receipt, String reason);
 
     @Transactional
     @Modifying(clearAutomatically = true)
@@ -79,6 +90,15 @@ public interface NotificationRepository extends JpaRepository<Notification, UUID
              order by created_at limit :max
             """)
     List<UUID> findDead(String channel, int max);
+
+    List<Notification> findByMailingIdIn(Collection<UUID> mailingIds);
+
+    /** What went wrong in one mailing and may still go out. Whoever said stop in the meantime is left alone. */
+    @Query(nativeQuery = true, value = """
+            select n.id from notifications n join receivers r on r.id = n.receiver_id
+             where n.mailing_id = :mailingId and n.status = 'DLQ' and r.answer = 'YES' and not r.removed
+            """)
+    List<UUID> findDeadOfMailing(UUID mailingId);
 
     /**
      * Unfinished, untouched for a while, and with no ticket waiting in the outbox. A long line at a slow provider

@@ -3,6 +3,7 @@ package com.nitishjoshi.notificationsystem.provider;
 import com.nitishjoshi.notificationsystem.model.Notification;
 import com.nitishjoshi.notificationsystem.model.NotificationChannel;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -24,7 +25,8 @@ public class TwilioSmsProvider implements ChannelProvider {
 
     @Validated
     @ConfigurationProperties("app.twilio")
-    public record Settings(@NotBlank String url, @NotBlank String accountSid, @NotBlank String authToken, @NotBlank String from) {
+    public record Settings(@NotBlank String url, @NotBlank String accountSid, @NotBlank String authToken, @NotBlank String from,
+            @NotNull String statusCallback) {
     }
 
     private final RestClient http;
@@ -46,6 +48,10 @@ public class TwilioSmsProvider implements ChannelProvider {
         form.add("To", n.getRecipient());
         form.add("From", settings.from());
         form.add("Body", n.getContent());
+        if (settings.statusCallback().startsWith("https:")) {
+            // "Accepted" isn't "arrived". Twilio calls this address when it knows more, see HookController.
+            form.add("StatusCallback", settings.statusCallback());
+        }
         return ProviderHttp.send("Twilio", http.post()
                 .uri("/2010-04-01/Accounts/{sid}/Messages.json", settings.accountSid())
                 .headers(h -> h.setBasicAuth(settings.accountSid(), settings.authToken()))

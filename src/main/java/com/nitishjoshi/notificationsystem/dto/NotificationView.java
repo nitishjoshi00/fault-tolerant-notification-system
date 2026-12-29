@@ -23,7 +23,7 @@ public record NotificationView(UUID id, NotificationChannel channel, String reci
                         a.getCreatedAt())).toList());
     }
 
-    static String mask(NotificationChannel channel, String recipient) {
+    public static String mask(NotificationChannel channel, String recipient) {
         return switch (channel) {
             case EMAIL -> recipient.charAt(0) + "***" + recipient.substring(recipient.indexOf('@'));
             case SMS -> "+353 ** *** " + recipient.substring(Math.max(0, recipient.length() - 3));

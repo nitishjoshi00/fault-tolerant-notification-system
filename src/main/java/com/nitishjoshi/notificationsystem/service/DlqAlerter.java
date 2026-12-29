@@ -34,7 +34,7 @@ public class DlqAlerter {
         String text = "%s notification %s is on the DLQ after %d tries: %s"
                 .formatted(n.getChannel(), n.getId(), n.getRetryCount(), n.getLastError());
         log.error(text);
-        if (webhookUrl.isBlank()) {
+        if (webhookUrl.isBlank() || n.isSimulated()) {
             return;
         }
         try {

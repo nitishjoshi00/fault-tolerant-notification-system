@@ -19,7 +19,9 @@ import java.security.KeyPairGenerator;
 import java.security.interfaces.ECPrivateKey;
 import java.security.interfaces.ECPublicKey;
 import java.security.spec.ECGenParameterSpec;
+import java.time.Instant;
 import java.util.Base64;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -137,8 +139,85 @@ class ProvidersTest {
         assertThatThrownBy(() -> email.send(n)).isInstanceOf(RetryableDeliveryException.class);
     }
 
+    @Test
+    void twilioIsToldWhereToReportWhatHappened() {
+        twilio("https://gate.example.com/hooks/twilio").send(notification(NotificationChannel.SMS, "+353871234567"));
+        assertThat(new String(body, StandardCharsets.UTF_8)).contains("StatusCallback=https%3A%2F%2Fgate.example.com%2Fhooks%2Ftwilio");
+
+        // On a laptop there is no address that Twilio could reach, and it refuses a text with a bad one.
+        twilio().send(notification(NotificationChannel.SMS, "+353871234567"));
+        assertThat(new String(body, StandardCharsets.UTF_8)).doesNotContain("StatusCallback");
+    }
+
+    @Test
+    void pushThatSomebodySwitchedOffIsNeverTriedAgain() throws Exception {
+        String subscription = "{\"endpoint\":\"%s/push/1\",\"keys\":{\"p256dh\":\"%s\",\"auth\":\"%s\"}}"
+                .formatted(url(), publicKey(p256()), base64(new byte[16]));
+        KeyPair ours = p256();
+        WebPushProvider push = new WebPushProvider(new JsonMapper(),
+                new WebPushProvider.Settings(publicKey(ours), privateKey(ours), "mailto:me@example.com"));
+        answer = 410;
+        assertThatThrownBy(() -> push.send(notification(NotificationChannel.PUSH, subscription))).isInstanceOf(AddressGoneException.class);
+    }
+
+    @Test
+    void claudeGetsTheWishAndAnswersInThreeFields() throws IOException {
+        answerBody = """
+                {"stop_reason":"end_turn","content":[{"type":"text",
+                 "text":"{\\"channel\\":\\"SMS\\",\\"subject\\":\\"Training\\",\\"text\\":\\"Training is off tonight.\\"}"}]}""";
+
+        DraftWriter.Draft draft = claude().write("tell them training is off tonight");
+
+        assertThat(draft).isEqualTo(new DraftWriter.Draft(NotificationChannel.SMS, "Training", "Training is off tonight."));
+        assertThat(path).isEqualTo("/v1/messages");
+        assertThat(headers.getFirst("x-api-key")).isEqualTo("key-1");
+        JsonNode sent = new JsonMapper().readTree(body);
+        assertThat(sent.path("model").asString()).isEqualTo("claude-haiku-5-5");
+        assertThat(sent.path("messages").path(0).path("content").asString()).isEqualTo("tell them training is off tonight");
+        assertThat(sent.path("output_config").path("format").path("type").asString()).isEqualTo("json_schema");
+    }
+
+    @Test
+    void withoutAUsableAnswerThereIsNoDraftInsteadOfHalfOfOne() {
+        for (String bad : new String[] {"{\"stop_reason\":\"max_tokens\",\"content\":[{\"type\":\"text\",\"text\":\"{\\\"cha\"}]}",
+                "{\"stop_reason\":\"refusal\",\"content\":[]}", "<html>", ""}) {
+            answerBody = bad;
+            assertThatThrownBy(() -> claude().write("hello")).isInstanceOf(DraftWriter.NoDraftException.class);
+        }
+        answer = 529;
+        assertThatThrownBy(() -> claude().write("hello")).isInstanceOf(DraftWriter.NoDraftException.class);
+    }
+
+    /** The examples that Svix (which signs for Resend) and Twilio print in their own documentation. */
+    @Test
+    void webhookSignaturesMatchTheCompaniesOwnExamples() {
+        String secret = "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw";
+        String good = "v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=";
+        byte[] event = "{\"test\": 2432232314}".getBytes(StandardCharsets.UTF_8);
+        Instant then = Instant.ofEpochSecond(1614265330);
+        assertThat(HookSignatures.fromResend(secret, "msg_p5jXN8AQM9LWM0D4loKWxJek", "1614265330", "v1,b2xk " + good, event, then)).isTrue();
+        assertThat(HookSignatures.fromResend(secret, "msg_another", "1614265330", good, event, then)).isFalse();
+        assertThat(HookSignatures.fromResend(secret, "msg_p5jXN8AQM9LWM0D4loKWxJek", "1614265330", good, event, then.plusSeconds(301))).isFalse();
+        assertThat(HookSignatures.fromResend("", "msg_p5jXN8AQM9LWM0D4loKWxJek", "1614265330", good, event, then)).isFalse();
+
+        Map<String, String> form = Map.of("CallSid", "CA1234567890ABCDE", "Caller", "+12349013030", "Digits", "1234",
+                "From", "+12349013030", "To", "+18005551212");
+        String url = "https://mycompany.com/myapp.php?foo=1&bar=2";
+        assertThat(HookSignatures.fromTwilio("12345", url, form, "0/KCTR6DLpKmkAf8muzZqo1nDgQ=")).isTrue();
+        assertThat(HookSignatures.fromTwilio("12346", url, form, "0/KCTR6DLpKmkAf8muzZqo1nDgQ=")).isFalse();
+        assertThat(HookSignatures.fromTwilio("", url, form, "0/KCTR6DLpKmkAf8muzZqo1nDgQ=")).isFalse();
+    }
+
+    private ClaudeDraftWriter claude() {
+        return new ClaudeDraftWriter(new ClaudeDraftWriter.Settings(url(), "key-1", "claude-haiku-5-5"), new JsonMapper());
+    }
+
     private TwilioSmsProvider twilio() {
-        return new TwilioSmsProvider(new TwilioSmsProvider.Settings(url(), "AC1", "secret", "+15005550006"));
+        return twilio("http://localhost:8080/hooks/twilio");
+    }
+
+    private TwilioSmsProvider twilio(String statusCallback) {
+        return new TwilioSmsProvider(new TwilioSmsProvider.Settings(url(), "AC1", "secret", "+15005550006", statusCallback));
     }
 
     private String url() {

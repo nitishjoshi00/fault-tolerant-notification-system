@@ -3,6 +3,7 @@ package com.nitishjoshi.notificationsystem.service;
 import com.nitishjoshi.notificationsystem.config.AppSettings;
 import com.nitishjoshi.notificationsystem.model.Notification;
 import com.nitishjoshi.notificationsystem.model.NotificationStatus;
+import com.nitishjoshi.notificationsystem.provider.AddressGoneException;
 import com.nitishjoshi.notificationsystem.provider.RetryableDeliveryException;
 import com.nitishjoshi.notificationsystem.repository.NotificationRepository;
 import org.slf4j.Logger;
@@ -22,15 +23,19 @@ public class DeliveryService {
     private final RateLimiter rateLimiter;
     private final DeliveryLedger ledger;
     private final DlqAlerter alerter;
+    private final Receivers receivers;
+    private final Bounces bounces;
     private final int claimSeconds;
 
     public DeliveryService(NotificationRepository notifications, ChannelRouter router, RateLimiter rateLimiter,
-            DeliveryLedger ledger, DlqAlerter alerter, AppSettings settings) {
+            DeliveryLedger ledger, DlqAlerter alerter, Receivers receivers, Bounces bounces, AppSettings settings) {
         this.notifications = notifications;
         this.router = router;
         this.rateLimiter = rateLimiter;
         this.ledger = ledger;
         this.alerter = alerter;
+        this.receivers = receivers;
+        this.bounces = bounces;
         this.claimSeconds = settings.delivery().claimSeconds();
     }
 
@@ -51,9 +56,13 @@ public class DeliveryService {
         long start = System.nanoTime();
         String receipt;
         try {
+            receivers.checkStillYes(notification);
             receipt = router.route(notification);
         } catch (RuntimeException e) {
             ledger.failed(notification, e, millisSince(start));
+            if (e instanceof AddressGoneException) {
+                bounces.gone(notification, e.getMessage());
+            }
             throw e;
         }
         // Outside the try: if only this write fails, the message did go out and must not be logged as a failed send.
@@ -71,7 +80,7 @@ public class DeliveryService {
     }
 
     private static boolean isFinished(NotificationStatus status) {
-        return status == NotificationStatus.SENT || status == NotificationStatus.DLQ;
+        return status == NotificationStatus.SENT || status == NotificationStatus.BOUNCED || status == NotificationStatus.DLQ;
     }
 
     /** Called for every message on a DLQ. */

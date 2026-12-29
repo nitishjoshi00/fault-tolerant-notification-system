@@ -1,6 +1,7 @@
 package com.nitishjoshi.notificationsystem.service;
 
 import com.nitishjoshi.notificationsystem.model.Notification;
+import com.nitishjoshi.notificationsystem.provider.SimulatedDraftWriter;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -94,5 +95,24 @@ class RulesTest {
 
     private static String subscription(String endpoint) {
         return "{\"endpoint\":\"" + endpoint + "\",\"keys\":{\"p256dh\":\"k\",\"auth\":\"a\"}}";
+    }
+
+    @Test
+    void everythingThatThePersonDidNotTypeIsMarked() {
+        assertThat(Drafts.added("training is at 7", "Training is at 7.")).isEmpty();
+        assertThat(Drafts.added("training is at 7", "Training is at 19:00 on Tuesday.")).containsExactly("19:00", "Tuesday");
+        assertThat(Drafts.added("the plan is at www.club.ie", "See www.club.ie.")).isEmpty();
+        assertThat(Drafts.added("the plan is online", "See https://club.example/plan, or call 0871234567!"))
+                .containsExactly("https://club.example/plan", "0871234567");
+        assertThat(Drafts.added("bring 17 balls", "Bring 7 balls")).containsExactly("7"); // a part of 17, but not the same
+    }
+
+    @Test
+    void theStandInWriterPicksAChannel() {
+        SimulatedDraftWriter writer = new SimulatedDraftWriter();
+        assertThat(writer.write("please tell everybody that the 9:30 class is cancelled").channel()).isEqualTo(SMS);
+        assertThat(writer.write("tell the team the new kit is here, 20 euro").channel()).isEqualTo(PUSH);
+        assertThat(writer.write("x ".repeat(100)).channel()).isEqualTo(EMAIL);
+        assertThat(writer.write("Remind them to bring 2 euro").text()).isEqualTo("Bring 2 euro.");
     }
 }

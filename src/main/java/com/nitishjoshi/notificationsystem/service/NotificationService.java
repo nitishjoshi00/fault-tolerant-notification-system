@@ -96,21 +96,30 @@ public class NotificationService {
     /** If two requests with the same key race, the unique column lets only one in and the other gets an exception. */
     @Transactional
     public Notification accept(NotificationRequest request, String idempotencyKey) {
+        return accept(request, idempotencyKey, false);
+    }
+
+    /** @param simulated for a demo account: the message takes the whole way and stops just before the real provider */
+    @Transactional
+    public Notification accept(NotificationRequest request, String idempotencyKey, boolean simulated) {
         Text text = write(request);
-        Instant now = Instant.now();
-        // Flush now: the outbox row points at this one, so Postgres has to know it first.
-        Notification saved = notifications.saveAndFlush(Notification.builder()
-                .id(UUID.randomUUID())
+        return save(Notification.builder()
                 .recipient(request.recipient())
                 .channel(request.channel())
                 .subject(text.subject())
                 .content(text.content())
-                .status(NotificationStatus.PENDING)
                 .idempotencyKey(idempotencyKey)
                 .requestHash(idempotencyKey == null ? null : hash(request))
-                .createdAt(now)
-                .updatedAt(now)
-                .build());
+                .simulated(simulated));
+    }
+
+    /** The row and its ticket, always together. A mailing calls this once for each receiver, all in one transaction. */
+    @Transactional
+    public Notification save(Notification.NotificationBuilder message) {
+        Instant now = Instant.now();
+        // Flush now: the outbox row points at this one, so Postgres has to know it first.
+        Notification saved = notifications.saveAndFlush(message.id(UUID.randomUUID()).status(NotificationStatus.PENDING)
+                .createdAt(now).updatedAt(now).build());
         writeTicket(saved.getId(), saved.getChannel());
         return saved;
     }
@@ -124,6 +133,12 @@ public class NotificationService {
         writeTicket(id, notifications.findById(id).orElseThrow().getChannel());
         audit.save(AuditEntry.builder().action("REQUEUED").notificationId(id).createdAt(Instant.now()).build());
         return true;
+    }
+
+    /** For the sender: tries again for the people who didn't get it, and leaves everybody else in peace. */
+    @Transactional
+    public int requeueMailing(UUID mailingId) {
+        return (int) notifications.findDeadOfMailing(mailingId).stream().filter(this::requeue).count();
     }
 
     /** After an outage: puts back everything a channel lost, up to 500 at a time. */

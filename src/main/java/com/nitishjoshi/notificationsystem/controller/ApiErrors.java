@@ -1,9 +1,12 @@
 package com.nitishjoshi.notificationsystem.controller;
 
+import com.nitishjoshi.notificationsystem.provider.DraftWriter.NoDraftException;
+import com.nitishjoshi.notificationsystem.service.NotThereException;
 import com.nitishjoshi.notificationsystem.service.NotificationService.KeyReusedException;
 import com.nitishjoshi.notificationsystem.service.UsageLimits.LimitReachedException;
 import com.nitishjoshi.notificationsystem.service.Verifications.NotVerifiedException;
 import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -45,6 +48,22 @@ public class ApiErrors extends ResponseEntityExceptionHandler {
     @ExceptionHandler(NotVerifiedException.class)
     public ProblemDetail notVerified(NotVerifiedException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, e.getMessage());
+    }
+
+    @ExceptionHandler(NotThereException.class)
+    public ProblemDetail notThere(NotThereException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.getMessage());
+    }
+
+    @ExceptionHandler(NoDraftException.class)
+    public ProblemDetail noDraft(NoDraftException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, e.getMessage());
+    }
+
+    /** Two requests at the same moment wanted to save the same thing, and Postgres let one of them in. */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ProblemDetail savedAlready() {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "That was saved a moment ago");
     }
 
     /** Postgres or Redis is away. Nothing was accepted, so the caller may simply try again. */

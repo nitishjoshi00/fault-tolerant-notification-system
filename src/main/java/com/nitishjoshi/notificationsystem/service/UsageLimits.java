@@ -13,6 +13,7 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.ZoneOffset;
 import java.util.HexFormat;
+import java.util.UUID;
 
 /** The caps that protect the bill, and people who never asked for our messages. Checked before accepting one. */
 @Component
@@ -40,10 +41,10 @@ public class UsageLimits {
         String today = LocalDate.now(ZoneOffset.UTC).toString();
         String month = YearMonth.now(ZoneOffset.UTC).toString();
         try {
-            if (count("limit:day:" + today + ":" + Fingerprint.ofRecipient(recipient), Duration.ofDays(2)) > limits.perRecipientPerDay()) {
+            if (count("limit:day:" + today + ":" + Fingerprint.ofRecipient(recipient), 1, Duration.ofDays(2)) > limits.perRecipientPerDay()) {
                 throw new LimitReachedException("This recipient has had enough messages for today");
             }
-            if (count("limit:month:" + month + ":" + channel, Duration.ofDays(32)) > limits.perMonth().get(channel)) {
+            if (count("limit:month:" + month + ":" + channel, 1, Duration.ofDays(32)) > limits.perMonth().get(channel)) {
                 throw new LimitReachedException("No more " + channel + " messages this month");
             }
         } catch (DataAccessException e) {
@@ -52,15 +53,43 @@ public class UsageLimits {
         }
     }
 
-    /** Stops one visitor from sending codes to a long list of strangers. */
-    public void checkVisitor(String ip) {
+    /** One account can't use up what everybody shares. */
+    public void checkAccount(UUID account, int messages) {
+        daily("account:" + account, messages, limits.perAccountPerDay(), "That's enough messages for one day");
+    }
+
+    /** Every draft costs a little, so there is a cap for each account and one for the whole service. */
+    public void checkDraft(UUID account) {
+        daily("drafts:" + account, 1, limits.draftsPerAccountPerDay(), "That's enough drafts for one day. You can still write it yourself");
         if (!limits.enabled()) {
             return;
         }
-        String today = LocalDate.now(ZoneOffset.UTC).toString();
         try {
-            if (count("limit:visitor:" + today + ":" + Fingerprint.of(network(ip)), Duration.ofDays(2)) > limits.codesPerVisitorPerDay()) {
-                throw new LimitReachedException("That's enough codes for one day");
+            if (count("limit:drafts:" + YearMonth.now(ZoneOffset.UTC), 1, Duration.ofDays(32)) > limits.draftsPerMonth()) {
+                throw new LimitReachedException("No more drafts this month. You can still write it yourself");
+            }
+        } catch (DataAccessException e) {
+            throw new LimitReachedException("Can't check the limits right now, try again in a minute");
+        }
+    }
+
+    /** Nobody needs a hundred demo accounts. */
+    public void checkDemo(String ip) {
+        daily("demo:" + Fingerprint.of(network(ip)), 1, limits.codesPerVisitorPerDay(), "That's enough demo accounts for one day");
+    }
+
+    /** Stops one visitor from sending codes to a long list of strangers. */
+    public void checkVisitor(String ip) {
+        daily("visitor:" + Fingerprint.of(network(ip)), 1, limits.codesPerVisitorPerDay(), "That's enough codes for one day");
+    }
+
+    private void daily(String what, int amount, long most, String refusal) {
+        if (!limits.enabled()) {
+            return;
+        }
+        try {
+            if (count("limit:" + LocalDate.now(ZoneOffset.UTC) + ":" + what, amount, Duration.ofDays(2)) > most) {
+                throw new LimitReachedException(refusal);
             }
         } catch (DataAccessException e) {
             throw new LimitReachedException("Can't check the limits right now, try again in a minute");
@@ -84,8 +113,8 @@ public class UsageLimits {
         }
     }
 
-    private long count(String key, Duration keep) {
-        Long now = redis.opsForValue().increment(key);
+    private long count(String key, int amount, Duration keep) {
+        Long now = redis.opsForValue().increment(key, amount);
         redis.expire(key, keep);
         return now == null ? Long.MAX_VALUE : now;
     }

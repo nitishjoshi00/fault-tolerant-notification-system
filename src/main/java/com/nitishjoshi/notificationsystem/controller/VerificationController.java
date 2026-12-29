@@ -2,6 +2,7 @@ package com.nitishjoshi.notificationsystem.controller;
 
 import com.nitishjoshi.notificationsystem.dto.VerificationRequest;
 import com.nitishjoshi.notificationsystem.model.NotificationChannel;
+import com.nitishjoshi.notificationsystem.service.Bounces;
 import com.nitishjoshi.notificationsystem.service.RecipientRules;
 import com.nitishjoshi.notificationsystem.service.UsageLimits;
 import com.nitishjoshi.notificationsystem.service.Verifications;
@@ -22,11 +23,14 @@ public class VerificationController {
     private final Verifications verifications;
     private final RecipientRules recipientRules;
     private final UsageLimits usageLimits;
+    private final Bounces bounces;
 
-    public VerificationController(Verifications verifications, RecipientRules recipientRules, UsageLimits usageLimits) {
+    public VerificationController(Verifications verifications, RecipientRules recipientRules, UsageLimits usageLimits,
+            Bounces bounces) {
         this.verifications = verifications;
         this.recipientRules = recipientRules;
         this.usageLimits = usageLimits;
+        this.bounces = bounces;
     }
 
     @PostMapping
@@ -38,6 +42,7 @@ public class VerificationController {
         if (problem != null) {
             throw new IllegalArgumentException(problem);
         }
+        bounces.check(request.channel(), request.recipient());
         usageLimits.checkVisitor(http.getRemoteAddr());
         usageLimits.check(request.channel(), request.recipient());
         verifications.start(request.channel(), request.recipient());

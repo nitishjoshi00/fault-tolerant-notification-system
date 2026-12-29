@@ -66,6 +66,9 @@ public class WebPushProvider implements ChannelProvider {
         } catch (Exception e) {
             throw new RetryableDeliveryException("The push service could not be reached");
         }
+        if (status == 404 || status == 410) {
+            throw new AddressGoneException("They switched push off in their browser");
+        }
         if (status >= 300) {
             throw ProviderHttp.failure("The push service", status);
         }

@@ -5,6 +5,7 @@ import com.nitishjoshi.notificationsystem.dto.NotificationView;
 import com.nitishjoshi.notificationsystem.model.Notification;
 import com.nitishjoshi.notificationsystem.repository.DeliveryAttemptRepository;
 import com.nitishjoshi.notificationsystem.repository.NotificationRepository;
+import com.nitishjoshi.notificationsystem.service.Bounces;
 import com.nitishjoshi.notificationsystem.service.NotificationService;
 import com.nitishjoshi.notificationsystem.service.RecipientRules;
 import com.nitishjoshi.notificationsystem.service.UsageLimits;
@@ -35,16 +36,18 @@ public class NotificationController {
     private final RecipientRules recipientRules;
     private final UsageLimits usageLimits;
     private final Verifications verifications;
+    private final Bounces bounces;
 
     public NotificationController(NotificationService service, NotificationRepository notifications,
             DeliveryAttemptRepository attempts, RecipientRules recipientRules, UsageLimits usageLimits,
-            Verifications verifications) {
+            Verifications verifications, Bounces bounces) {
         this.service = service;
         this.notifications = notifications;
         this.attempts = attempts;
         this.recipientRules = recipientRules;
         this.usageLimits = usageLimits;
         this.verifications = verifications;
+        this.bounces = bounces;
     }
 
     /** 202 Accepted: "we have it", not "it has arrived". */
@@ -63,6 +66,7 @@ public class NotificationController {
         if (problem != null) {
             throw new IllegalArgumentException(problem);
         }
+        bounces.check(request.channel(), request.recipient());
         service.check(request);
         verifications.require(request.channel(), request.recipient(), token);
         usageLimits.check(request.channel(), request.recipient());
@@ -80,15 +84,20 @@ public class NotificationController {
         if (ids.size() > 30) {
             throw new IllegalArgumentException("Ask for 30 at most");
         }
-        return notifications.findAllById(ids).stream()
+        return notifications.findAllById(ids).stream().filter(NotificationController::isPublic)
                 .map(n -> NotificationView.of(n, attempts.findByNotificationIdOrderById(n.getId()))).toList();
     }
 
     @GetMapping("/{id}")
     public ResponseEntity<NotificationView> get(@PathVariable UUID id) {
-        return notifications.findById(id)
+        return notifications.findById(id).filter(NotificationController::isPublic)
                 .map(n -> ResponseEntity.ok(NotificationView.of(n, attempts.findByNotificationIdOrderById(id))))
                 .orElse(ResponseEntity.notFound().build());
+    }
+
+    /** What an account sent is only shown to that account, under /my/messages. */
+    private static boolean isPublic(Notification n) {
+        return n.getMailingId() == null;
     }
 
     private static ResponseEntity<NotificationView> accepted(Notification n) {

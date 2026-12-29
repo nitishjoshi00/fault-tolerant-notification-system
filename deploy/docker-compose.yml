@@ -24,12 +24,14 @@ services:
       KAFKA_SERVERS: kafka:19092
       REDIS_HOST: redis
       ADMIN_KEY: ${ADMIN_KEY:?set ADMIN_KEY in .env}
+      SITE_URL: ${SITE_URL:-https://${SITE}}
       VERIFY_ENABLED: "true"
       LIMITS_ENABLED: "true"
       ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
       EMAIL_PROVIDER: ${EMAIL_PROVIDER:-simulated}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       RESEND_FROM: ${RESEND_FROM:-}
+      RESEND_WEBHOOK_SECRET: ${RESEND_WEBHOOK_SECRET:-}
       SMS_PROVIDER: ${SMS_PROVIDER:-simulated}
       TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
       TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
@@ -38,6 +40,8 @@ services:
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
       VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+      DRAFTS_PROVIDER: ${DRAFTS_PROVIDER:-rules}
+      CLAUDE_API_KEY: ${CLAUDE_API_KEY:-}
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_started }
