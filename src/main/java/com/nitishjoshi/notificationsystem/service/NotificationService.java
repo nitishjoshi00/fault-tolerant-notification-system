@@ -23,7 +23,7 @@ import java.util.TreeMap;
 import java.util.UUID;
 import java.util.stream.Stream;
 
-/** Takes orders, puts dead ones back and rescues lost ones. Every change here saves the row and its outbox ticket together. */
+/** Accepts messages, puts dead ones back and rescues lost ones. Every change here saves the row and its outbox ticket together. */
 @Service
 public class NotificationService {
 
@@ -115,7 +115,7 @@ public class NotificationService {
         return saved;
     }
 
-    /** Puts one notification from the DLQ back on the rail with a clean retry count. False if it isn't on the DLQ. */
+    /** Puts one notification from the DLQ back into Kafka with a clean retry count. False if it isn't on the DLQ. */
     @Transactional
     public boolean requeue(UUID id) {
         if (notifications.putBack(id) == 0) {

@@ -11,7 +11,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.UUID;
 
-/** The recipe every consumer follows: wait for a free slot, claim it, send it, write down what happened. */
+/** What every consumer does with a message: wait for a free slot, claim it, send it, write down what happened. */
 @Service
 public class DeliveryService {
 

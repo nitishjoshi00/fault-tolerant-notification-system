@@ -67,7 +67,7 @@ class ProvidersTest {
     void emailGoesToResendWithTheNotificationIdAsIdempotencyKey() throws IOException {
         Notification n = notification(NotificationChannel.EMAIL, "sam@example.com");
 
-        assertThat(new ResendEmailProvider(new ResendEmailProvider.Settings(url(), "re_test", "kitchen@example.com")).send(n)).isEqualTo("resend-1");
+        assertThat(new ResendEmailProvider(new ResendEmailProvider.Settings(url(), "re_test", "gate@example.com")).send(n)).isEqualTo("resend-1");
 
         assertThat(path).isEqualTo("/emails");
         assertThat(headers.getFirst("Authorization")).isEqualTo("Bearer re_test");
@@ -124,7 +124,7 @@ class ProvidersTest {
 
     @Test
     void onlyFailuresThatTimeCanFixAreRetried() {
-        ResendEmailProvider email = new ResendEmailProvider(new ResendEmailProvider.Settings(url(), "re_test", "kitchen@example.com"));
+        ResendEmailProvider email = new ResendEmailProvider(new ResendEmailProvider.Settings(url(), "re_test", "gate@example.com"));
         Notification n = notification(NotificationChannel.EMAIL, "sam@example.com");
 
         answer = 503;

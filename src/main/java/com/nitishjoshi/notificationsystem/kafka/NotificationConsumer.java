@@ -7,7 +7,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.UUID;
 
-/** Three chefs, one per rail, each in its own consumer group. They all follow the same recipe. */
+/** One listener per topic, each in its own consumer group. They all do the same: deliver, or fail and retry. */
 @Service
 public class NotificationConsumer {
 

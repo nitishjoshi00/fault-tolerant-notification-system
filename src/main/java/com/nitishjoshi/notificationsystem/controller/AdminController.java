@@ -19,7 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/** The manager's office. AdminKeyCheck checks the key before any call gets here. */
+/** For the dashboard, admin.html. AdminKeyCheck checks the key before any call gets here. */
 @RestController
 @RequestMapping("/admin")
 public class AdminController {

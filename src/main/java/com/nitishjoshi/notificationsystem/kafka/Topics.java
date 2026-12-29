@@ -2,7 +2,7 @@ package com.nitishjoshi.notificationsystem.kafka;
 
 import com.nitishjoshi.notificationsystem.model.NotificationChannel;
 
-/** One rail per channel, so a slow SMS provider never holds up the emails. */
+/** One topic per channel, so a slow SMS provider never holds up the emails. */
 public final class Topics {
 
     public static final String EMAIL = "notifications.email";

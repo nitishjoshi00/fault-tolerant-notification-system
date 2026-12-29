@@ -13,7 +13,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Takes tickets from the outbox table and puts them on the rail.
+ * Takes tickets from the outbox table and sends them to Kafka.
  *
  * The API can't save to Postgres and send to Kafka as one action: if it died in between, the row would
  * wait for ever. So the API writes the row and the ticket in one database transaction, and this class

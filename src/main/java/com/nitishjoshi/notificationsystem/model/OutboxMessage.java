@@ -9,7 +9,7 @@ import lombok.NoArgsConstructor;
 import java.time.Instant;
 import java.util.UUID;
 
-/** A ticket that has been written down but may not be on the rail yet. */
+/** A ticket that has been written down but may not be in Kafka yet. */
 @Entity
 @Table(name = "outbox")
 @Getter
