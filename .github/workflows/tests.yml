@@ -24,6 +24,9 @@ jobs:
           java-version: "25"
           cache: maven
 
+      - name: The code on the page is the code in the files
+        run: python3 e2e/snippets.py --check
+
       - name: Run tests
         shell: bash
         run: sh mvnw -B test | tee build.log

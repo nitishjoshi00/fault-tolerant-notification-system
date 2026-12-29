@@ -12,13 +12,13 @@
   const drawn = {}; const fresh = (name, data, box, draw) => { const now = JSON.stringify(data); if (drawn[name] === now) return; drawn[name] = now; const at = [...box.querySelectorAll('button')].indexOf(document.activeElement); draw(data); if (at >= 0) (box.querySelectorAll('button')[at] || document.body).focus(); };
   const channels = list => $('#channels').replaceChildren(...list.map(c => {
     const a = el('article'), n = el('p', 'n', c.counts.SENT || 0), dl = el('dl'), dead = c.counts.DLQ || 0, name = NAME[c.channel]; a.dataset.c = c.channel; n.append(el('span', '', 'sent'));
-    for (const [k, v, bad] of [['On the way', (c.counts.PENDING || 0) + (c.counts.PROCESSING || 0) + (c.counts.RETRYING || 0)], ['Gave up (DLQ)', dead, dead > 0], ['Circuit breaker', c.breaker.toLowerCase().replace('_', ' '), c.breaker !== 'CLOSED']]) dl.append(el('dt', '', k), el('dd', bad ? 'bad' : '', v));
+    for (const [k, v, bad] of [['On the way', (c.counts.PENDING || 0) + (c.counts.PROCESSING || 0) + (c.counts.RETRYING || 0)], ['Gave up (DLQ)', dead, dead > 0], ['Came back', c.counts.BOUNCED || 0, !!c.counts.BOUNCED], ['Circuit breaker', c.breaker.toLowerCase().replace('_', ' '), c.breaker !== 'CLOSED']]) dl.append(el('dt', '', k), el('dd', bad ? 'bad' : '', v));
     const flip = el('button', 'key'), label = el('span', '', name), back = el('button', 'btn hot', `Send ${dead} again`); back.type = flip.type = 'button'; label.append(el('br'), 'company'); flip.append(label, el('i')); flip.setAttribute('aria-pressed', c.up); flip.setAttribute('aria-label', `${name} company, switch ${c.up ? 'off' : 'on'}`); back.hidden = !dead;
     back.onclick = () => act(() => admin('POST', `channels/${c.channel}/requeue`), r => `${r.requeued} going round again.`); flip.onclick = () => act(() => admin('PUT', `channels/${c.channel}`, { up: !c.up }), () => `${name} is ${c.up ? 'off' : 'on'}.`);
     a.append(el('h3', '', name), n, flip, dl, back); return a;
   }));
   const one = async () => {
-    if (!picked) return; const [n] = await call('GET', 'notifications?ids=' + picked); if (!n) return; $('#pick').hidden = true; $('#again').hidden = n.status !== 'DLQ';
+    if (!picked) return; const n = await admin('GET', 'notifications/' + picked); $('#pick').hidden = true; $('#again').hidden = n.status !== 'DLQ';
     $('#tries').replaceChildren(el('li', '', `${when(n.createdAt)}  saved, ${NAME[n.channel].toLowerCase()} to ${n.recipient}`), ...n.attempts.map(a => el('li', '', `${when(a.at)}  ${a.outcome.toLowerCase()} in ${a.durationMs} ms${a.error ? ': ' + a.error : ''}`)));
   };
   const load = async () => {

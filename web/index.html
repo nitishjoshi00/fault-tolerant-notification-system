@@ -11,14 +11,14 @@
 <link rel="preload" as="font" type="font/woff2" href="fonts/mona.woff2" crossorigin>
 <link rel="preload" as="image" href="img/hero-t.webp" media="(max-aspect-ratio: 82/100)">
 <link rel="preload" as="image" href="img/hero-d.webp" media="(min-aspect-ratio: 82/100)">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="parts.css">
 <script>document.documentElement.classList.add('js')</script>
 </head>
 <body>
 <a class="skip" href="#proof">Skip to the test results</a>
 <header class="top">
   <a class="me" href="#top">Nitish Joshi</a>
-  <nav aria-label="Main"><a href="#cabin">Try it</a><a href="#floor">How it works</a><a href="#proof">Proof</a><a href="https://github.com/nitishjoshi00/fault-tolerant-notification-system">Code</a></nav>
+  <nav aria-label="Main"><a href="#cabin">Try it</a><a href="#plan">How it works</a><a href="#yours">Send your own</a><a href="#proof">Proof</a><button type="button" id="walk">Walk me through</button><a href="https://github.com/nitishjoshi00/fault-tolerant-notification-system/tree/full-build">Code</a></nav>
 </header>
 <main>
 
@@ -54,6 +54,17 @@
   <div id="cabin" class="anchor"></div>
 </section>
 
+<section id="why">
+  <div class="wrap">
+    <div class="lead-in"><h2>A loop forgets people.</h2><p class="lead">The first version anybody writes calls the text company once for each person on a list. That works until the power goes. Here it runs next to mine, with the same eight passengers.</p></div>
+    <div class="boards">
+      <article><h3>A simple loop</h3><div class="board" aria-hidden="true"></div><p role="status"></p></article>
+      <article><h3>This system</h3><div class="board" aria-hidden="true"></div><p role="status"></p></article>
+    </div>
+    <p class="go"><button type="button" class="btn hot" id="plug">Pull the plug</button><button type="button" class="link" data-code="save">How mine remembers</button></p>
+  </div>
+</section>
+
 <section id="devices">
   <div class="view"><div class="set">
     <img src="img/desk.webp" loading="lazy" width="2400" height="1350" alt="A computer, a phone and a tablet on a wooden table by the window of the gate. The plane is outside.">
@@ -71,19 +82,55 @@
   </form>
 </section>
 
-<section id="floor" aria-label="How it works">
+<section id="plan">
+  <div class="wrap">
+    <div class="lead-in"><h2>The whole route.</h2><p class="lead">Every message takes this way, and every stop has one job. Pick a stop to see what it does. Then switch it off and see what the rest does without it.</p></div>
+    <div class="route">
+      <figure><svg role="group" aria-label="A map of the system with three lines, for email, text and push"></svg></figure>
+      <div class="card">
+        <div class="parts">
+      <article data-part="client"><h3>The sender</h3><p>A browser, or any program that can send a POST request.</p><p>It puts a key on every tap. If the line breaks and the same thing is sent again, the key shows that it is the same, and nobody gets it twice.</p><button type="button" class="link" data-code="door">Show the code</button></article>
+      <article data-part="writer"><h3>Draft writer</h3><p>Turns "tell them training is off" into a message, and suggests how to send it. An AI does this if there is a key for it, and a few plain rules if there isn't.</p><p>It gets your words and nothing else, no names and no addresses. It can't send anything. What it makes up is marked before you can.</p><p class="dies"><b>Off.</b> You write the message yourself. Everything else works as before.</p><button type="button" class="link" data-code="draft">Show the code</button></article>
+      <article data-part="people"><h3>Yes or no</h3><p>Everybody on a list was asked once, and pressed yes themselves.</p><p>Without this, the system would be a good machine for spam. The same link says stop later, and it counts even for a message that is already waiting.</p><button type="button" class="link" data-code="yes">Show the code</button></article>
+      <article data-part="app"><h3>The app</h3><p>One Spring Boot app. It answers requests, takes tickets to Kafka and delivers the messages. Caddy stands in front of it and does the HTTPS.</p><p>I kept it in one piece, because one person looks after it. The three jobs only talk to each other through the table and Kafka, so they could be split up later.</p><p class="dies"><b>Off.</b> Everything stops, and nothing is forgotten, because all of it is in PostgreSQL and Kafka. The app starts again by itself. In the test, everything had arrived 51 seconds later.</p><p class="more"><b>For a big company.</b> Two copies or more. When one dies, Kafka gives its work to the others.</p><button type="button" class="link" data-code="deliver">Show the code</button></article>
+      <article data-part="table"><h3>PostgreSQL</h3><p>Every message has one row, and that row is always the truth: who gets it, its status, how many tries, and why one failed.</p><p>Kafka, Redis and the app may all forget something. As long as this row is there, the message can be found and finished.</p><p class="dies"><b>Off.</b> This is the one part that everything needs. New messages are refused with a clear "try again in a minute", so nobody believes that something was sent. What was saved is still saved.</p><p class="more"><b>For a big company.</b> A second PostgreSQL gets every change as it happens, and takes over when the first one dies.</p><button type="button" class="link" data-code="save">Show the code</button></article>
+      <article data-part="outbox"><h3>Outbox</h3><p>A second table, with tickets. Each one says that Kafka still has to hear about a message.</p><p>The app can't save to PostgreSQL and send to Kafka in one step. If it died in between, a message would be saved and never sent. So the ticket is saved together with the message, and taken to Kafka afterwards.</p><button type="button" class="link" data-code="relay">Show the code</button></article>
+      <article data-part="kafka"><h3>Kafka</h3><p>Three topics, one for each kind of message, with three consumers each.</p><p>When the text company is slow, the emails don't wait behind the texts. And whoever presses send never has to wait for any company.</p><p class="dies"><b>Off.</b> Messages are still accepted, and wait in the outbox. In the test I killed Kafka and sent 100. All of them arrived within 19 seconds after it was back.</p><p class="more"><b>For a big company.</b> Three brokers with a copy each. A ticket counts once two of them have it, so one may die.</p><button type="button" class="link" data-code="belts">Show the code</button></article>
+      <article data-part="redis"><h3>Redis</h3><p>Counts how fast we send and how much each person has sent, and knows who is logged in.</p><p>The text company takes one message a second. The count is in one place, so ten copies of the app still send one a second together.</p><p class="dies"><b>Off.</b> What was accepted still goes out, without the speed limit. Logging in and everything that costs money is refused, because without a count there is no cap.</p><p class="more"><b>For a big company.</b> A second Redis follows the first one and takes over.</p><button type="button" class="link" data-code="bucket">Show the code</button></article>
+      <article data-part="claim"><h3>Claim</h3><p>One update in the database. Whoever changes the row first may send the message.</p><p>Kafka can hand the same ticket to two consumers. Without the claim, somebody would get the message twice.</p><button type="button" class="link" data-code="claim">Show the code</button></article>
+      <article data-part="breaker"><h3>Breaker</h3><p>Watches the last 20 calls to each company. If half of them failed, nobody calls for 5 seconds.</p><p>A company that is down doesn't need more calls, and our consumers don't have to stand there and wait for no answer.</p><button type="button" class="link" data-code="breaker">Show the code</button></article>
+      <article data-part="companies"><h3>The companies</h3><p>Resend for email, Twilio for texts, and the push service of each browser.</p><p>Each one sits behind the same small interface. Changing one is a new class and a line in the settings.</p><p class="dies"><b>Off.</b> Only the texts are stuck. They are tried again after 2, 4 and 8 seconds, and then wait with the dead letters. Email and push don't notice.</p><button type="button" class="link" data-code="deliver">Show the code</button></article>
+      <article data-part="retry"><h3>Retry</h3><p>A failed message waits here for 2, then 4, then 8 seconds.</p><p>It waits beside the main belt, so the ones behind it carry on. In my first version the whole belt stood still.</p><button type="button" class="link" data-code="retry">Show the code</button></article>
+      <article data-part="cage"><h3>Dead letters</h3><p>After four tries a message waits here, with the reason next to it.</p><p>Nothing is thrown away. I get an alert, the sender sees who didn't get it, and one tap sends it round again.</p><button type="button" class="link" data-code="dead">Show the code</button></article>
+      <article data-part="back"><h3>Came back</h3><p>Minutes later, Resend or Twilio may call and say that an address doesn't exist.</p><p>They took the message, but nobody got it. Now the row says BOUNCED, the sender can see it, and nothing more goes to that address.</p><button type="button" class="link" data-code="hook">Show the code</button></article>
+        </div>
+        <p class="go"><button type="button" class="btn hot" id="cutpart">Switch Kafka off</button></p>
+      </div>
+      <div class="ways"><button type="button" class="btn" id="ride">Send one through</button><div class="mode" role="group" aria-label="How big"><button type="button" id="one" aria-pressed="true">As I built it</button><button type="button" id="many" aria-pressed="false">For a big company</button></div><p id="ride-says" role="status"></p></div>
+    </div>
+    <div class="asked"><h3>Questions that come up</h3>
+      <details><summary>Why Kafka, when there is a table already?</summary><p>For a few thousand messages a day, the table alone would do. I took Kafka for the separate belts, for retries that don't hold up the line, and for the day when three consumers aren't enough. And I wanted to learn it properly.</p></details>
+      <details><summary>What breaks everything if it dies?</summary><p>PostgreSQL. It runs once, on one server. A company would run a second one that gets every change as it happens and takes over by itself. Kafka would be three brokers for the same reason. The switch above the map shows it.</p></details>
+      <details><summary>Why does only the id travel through Kafka?</summary><p>The address and the text stay in one place, where they are deleted after 7 days. If they were in the ticket, Kafka would keep a second copy that nobody thinks of.</p></details>
+      <details><summary>What if more messages come than three consumers can send?</summary><p>More partitions, and more copies of the app. A partition has one consumer, so the partitions are the limit. The speed limit stays right, because all copies ask the same Redis.</p></details>
+      <details><summary>Why the Kafka image from Confluent?</summary><p>It comes from the company that Kafka's own authors started, it is one container, and it needs no ZooKeeper next to it.</p></details>
+    </div>
+  </div>
+</section>
+
+<section id="floor" aria-label="Under the floor">
   <div class="pin">
-    <div class="hall" id="hall"><img class="bg" src="img/hall.webp" loading="lazy" width="3200" height="1664" alt="A sorting hall under the airport. A belt leads from the API past the PostgreSQL shelves to three Kafka belts, through Redis, Claim and Breaker, to three doors: email, text and push. A loop marked Retry waits 2, 4 and 8 seconds, and a cage is marked DLQ."><canvas id="trays" aria-hidden="true"></canvas><img class="fg" src="img/hall-front.webp" loading="lazy" width="3200" height="1664" alt=""><canvas id="glow" aria-hidden="true"></canvas></div>
+    <div class="hall" id="hall"><img class="bg" src="img/hall.webp" loading="lazy" width="3200" height="1664" alt="A sorting hall under the airport. A belt leads from the API past the PostgreSQL shelves to three Kafka belts, through Redis, Claim and Breaker, to three doors: email, text and push. A loop marked Retry waits 2, 4 and 8 seconds, and a cage is marked DLQ."><canvas id="room" aria-hidden="true"></canvas><canvas id="trays" aria-hidden="true"></canvas><img class="fg" src="img/hall-front.webp" loading="lazy" width="3200" height="1664" alt=""></div>
     <div class="veil" aria-hidden="true"></div>
     <div class="steps-text">
       <article class="on"><h2>Under the floor</h2><p>Every message is a tray on a belt. I built this hall to follow the rules of my Java code one by one, so what you see happen here is what happens on the server.</p><p class="go"><a class="btn" href="#play">Skip to the switches</a></p></article>
-      <article><h3>First it gets written down</h3><p>The message is saved before the airline hears "ok", so if the power goes a second later, it's still there.</p><p class="tech">One PostgreSQL transaction saves the message and a ticket in the outbox. The API answers 202.</p></article>
-      <article><h3>Three belts</h3><p>Email, text and push each have their own. When the text company is slow, the emails don't have to stand behind it.</p><p class="tech">Three Kafka topics with three consumers each. Only the id of the message travels.</p></article>
-      <article><h3>Not too fast</h3><p>The text company takes one message a second, and blocks people who push. So we don't. Each tray waits at the gate until it's allowed through.</p><p class="tech">A token bucket in Redis, shared by every copy of the app. Waiting doesn't count as a failed try.</p></article>
-      <article><h3>"This one is mine"</h3><p>Kafka can deliver the same message twice. Whoever claims it in the database first may send it, and the other one stops.</p><p class="tech">One SQL update that only one consumer can win. A claim runs out after 13 seconds, in case its owner died.</p></article>
-      <article><h3>The breaker</h3><p>If half the calls to a company fail, there's no point in ringing it all day. We stop for 5 seconds, then two messages go ahead and test the line.</p><p class="tech">Resilience4j, with one breaker for each channel.</p></article>
-      <article><h3>Try again, later</h3><p>A failed tray takes the front belt and waits 2, then 4, then 8 seconds. The ones behind it carry on.</p><p class="tech">Retry topics. In my first version the whole belt stood still while one message waited.</p></article>
-      <article><h3>The cage</h3><p>After four tries the tray is locked up, with the reason on it, and I get an alert. Nothing is thrown away.</p><p class="tech">The dead letter queue. One admin call sends the whole cage round again.</p></article>
+      <article><h3>First it gets written down</h3><p>The message is saved before the airline hears "ok", so if the power goes a second later, it's still there.</p><p class="tech">One PostgreSQL transaction saves the message and a ticket in the outbox. The API answers 202.</p><button type="button" class="link" data-code="save">Show the code</button></article>
+      <article><h3>Three belts</h3><p>Email, text and push each have their own. When the text company is slow, the emails don't have to stand behind it.</p><p class="tech">Three Kafka topics with three consumers each. Only the id of the message travels.</p><button type="button" class="link" data-code="belts">Show the code</button></article>
+      <article><h3>Not too fast</h3><p>The text company takes one message a second, and blocks people who push. So we don't. Each tray waits at the gate until it's allowed through.</p><p class="tech">A token bucket in Redis, shared by every copy of the app. Waiting doesn't count as a failed try.</p><button type="button" class="link" data-code="bucket">Show the code</button></article>
+      <article><h3>"This one is mine"</h3><p>Kafka can deliver the same message twice. Whoever claims it in the database first may send it, and the other one stops.</p><p class="tech">One SQL update that only one consumer can win. A claim runs out after 13 seconds, in case its owner died.</p><button type="button" class="link" data-code="claim">Show the code</button></article>
+      <article><h3>The breaker</h3><p>If half the calls to a company fail, there's no point in ringing it all day. We stop for 5 seconds, then two messages go ahead and test the line.</p><p class="tech">Resilience4j, with one breaker for each channel.</p><button type="button" class="link" data-code="breaker">Show the code</button></article>
+      <article><h3>Try again, later</h3><p>A failed tray takes the front belt and waits 2, then 4, then 8 seconds. The ones behind it carry on.</p><p class="tech">Retry topics. In my first version the whole belt stood still while one message waited.</p><button type="button" class="link" data-code="retry">Show the code</button></article>
+      <article><h3>The cage</h3><p>After four tries the tray is locked up, with the reason on it, and I get an alert. Nothing is thrown away.</p><p class="tech">The dead letter queue. One admin call sends the whole cage round again.</p><button type="button" class="link" data-code="dead">Show the code</button></article>
       <article class="play"><div class="desk-bar"><div class="talk"><h3>Your turn</h3><p class="line" id="floor-line" role="status">Send some trays, then switch something off.</p>
           <p class="go"><button type="button" class="btn hot" id="twenty">Send 20 trays</button><button type="button" class="btn" id="cage" hidden>Empty the cage</button></p></div>
         <fieldset class="panel" id="panel2"><legend>Switches</legend>
@@ -97,6 +144,24 @@
     <ol class="rail" aria-hidden="true"></ol>
   </div>
   <div id="play" class="anchor"></div>
+</section>
+
+<section id="yours">
+  <div class="wrap">
+    <div class="lead-in"><h2>Now send your own.</h2><p class="lead">Open a demo account and write to a few people you make up. You play both sides: the one who sends, and the ones who decide whether they want to hear from you.</p></div>
+    <div class="bench">
+      <div class="work">
+        <form id="door" class="block" novalidate><h3>Come in</h3><div class="row"><div class="field"><label for="myname">Your name, or any name</label><input id="myname" maxlength="30" autocomplete="given-name" placeholder="Nitish"></div><button class="btn hot">Open a demo account</button></div><p class="says-so" role="status"></p><p class="fine" id="where-it-runs">This is a demo, and all of it runs in your browser. In the real service you type your email and get a six digit code. There is no password.</p></form>
+        <div id="crew" class="block" hidden><h3 id="hello">Who should hear from you?</h3><ul class="tags"></ul><p class="go"><button type="button" class="btn hot" id="three">Add three people for me</button></p>
+          <form id="add" class="row" novalidate><div class="field"><label for="who">Name</label><input id="who" maxlength="30" autocomplete="off"></div><div class="field kind"><label for="kind">Gets</label><select id="kind"><option value="EMAIL">an email</option><option value="SMS">a text</option><option value="PUSH">push</option></select></div><div class="field wide"><label for="where">Address or number</label><input id="where" maxlength="254" autocomplete="off"></div><button class="btn">Ask them</button></form><p class="says-so" role="status"></p></div>
+        <div id="pen" class="block" hidden><h3>What should they know?</h3><div class="row"><div class="field wide"><label for="wish">In your own words</label><input id="wish" maxlength="300" autocomplete="off" placeholder="Tell everyone that training is cancelled tonight"></div><button type="button" class="btn" id="ghost">Write it for me</button></div>
+          <div class="field"><label for="mine">The message</label><textarea id="mine" rows="3" maxlength="700"></textarea><p class="room"></p></div><ul class="unsure" aria-live="polite"></ul>
+          <div class="row"><button type="button" class="btn hot" id="gone" disabled>Nobody has said yes yet</button><button type="button" class="link" id="cutsms">Switch the text company off</button></div><p class="says-so" role="status"></p></div>
+        <div id="went" class="block" hidden><h3 id="sum" role="status"></h3><p class="sent-text"></p><ul class="went"></ul><p class="go"><button type="button" class="btn hot" id="retry" hidden></button></p><p class="says-so" role="status"></p></div>
+      </div>
+      <aside class="log"><h3>What the server does</h3><ol tabindex="0" aria-label="Calls to the server"><li class="none">Every tap on the left becomes a request. They show up here, with the code that answers them.</li></ol></aside>
+    </div>
+  </div>
 </section>
 
 <section id="proof">
@@ -122,7 +187,23 @@
    and (status in ('PENDING', 'RETRYING')
         or (status = 'PROCESSING' and locked_until &lt; now()))</code></pre></figure>
     <p class="made">Java 25, Spring Boot 4.2, Kafka, PostgreSQL, Redis, Resilience4j, Docker and GitHub Actions. 52 tests run against a real PostgreSQL and Redis.</p>
-    <p class="go"><a class="btn hot" href="https://github.com/nitishjoshi00/fault-tolerant-notification-system">Read the code</a></p>
+    <p class="go"><a class="btn hot" href="https://github.com/nitishjoshi00/fault-tolerant-notification-system/tree/full-build">Read the code</a></p>
+  </div>
+</section>
+
+<section id="real">
+  <div class="wrap">
+    <div class="lead-in"><h2>What's real here.</h2><p class="lead">The code is written, and GitHub starts the whole system and tests it after every change. I haven't rented a server or opened the paid accounts, so this page plays the last step in your browser and nobody gets a real message from it.</p></div>
+    <div class="bill" role="table" aria-label="What is built and what has to be bought">
+      <div role="row" class="head"><span role="columnheader">Part</span><span role="columnheader">Built and tested</span><span role="columnheader">Before it can go live</span></div>
+      <div role="row"><b role="cell">Email</b><span role="cell">Resend, with a key so that a retry can't become a second email</span><span role="cell">A domain, about 10 to 15 euro a year. Resend is free up to 100 emails a day.</span></div>
+      <div role="row"><b role="cell">Text</b><span role="cell">Twilio, with a cap of 50 texts a month</span><span role="cell">A paid account and a number</span></div>
+      <div role="row"><b role="cell">Push</b><span role="cell">Web push for every browser that has it</span><span role="cell">Two keys, free</span></div>
+      <div role="row"><b role="cell">Drafts</b><span role="cell">Claude, with a cap for each person and for the month</span><span role="cell">An API key, paid by use</span></div>
+      <div role="row"><b role="cell">Login</b><span role="cell">Demo accounts, and a code by email</span><span role="cell">The email part above</span></div>
+      <div role="row"><b role="cell">Server</b><span role="cell">PostgreSQL, Redis, Kafka, the app and HTTPS start with one command</span><span role="cell">A server with 4 GB of memory</span></div>
+    </div>
+    <div class="two"><article><h3>Not tested yet</h3><p>A message to a real phone. The calls to Resend, Twilio, the push services and Claude are tested against a stand-in that answers the way their documents say.</p></article><article><h3>What I'd build next</h3><p>A second PostgreSQL, so that no single part can stop everything. Then the accounts above, one at a time, with push first because it's free.</p><p class="go"><a class="btn" href="https://github.com/nitishjoshi00/fault-tolerant-notification-system/blob/full-build/docs/go-live.md">The steps to go live</a></p></article></div>
   </div>
 </section>
 
@@ -133,6 +214,8 @@
     <p class="small">The airline and its passengers are made up. No real flight is behind any message here. Real addresses and messages are deleted after 7 days.</p></div>
 </section>
 </main>
-<script src="service.js"></script><script src="real.js"></script><script src="cabin.js"></script><script src="devices.js"></script><script src="floor.js"></script><script src="page.js"></script>
+<dialog id="sheet" aria-labelledby="sheet-title"><div class="head"><div><h2 id="sheet-title"></h2><a class="file" href="#"></a></div><button type="button" class="x" aria-label="Close">×</button></div><div class="body"><ol></ol></div></dialog>
+<div id="tour" role="region" aria-label="Guided walk" hidden><button type="button" class="btn mini" data-go="-1" aria-label="Back">‹</button><p><b></b><span></span></p><button type="button" class="btn mini hot" data-go="1">Next</button><button type="button" class="x" aria-label="Stop the walk">×</button></div>
+<script src="service.js"></script><script src="screen.js"></script><script src="real.js"></script><script src="code.js"></script><script src="accounts.js"></script><script src="cabin.js"></script><script src="devices.js"></script><script src="floor.js"></script><script src="page.js"></script><script src="drawer.js"></script><script src="why.js"></script><script src="map.js"></script><script src="mine.js"></script><script src="tour.js"></script>
 </body>
 </html>

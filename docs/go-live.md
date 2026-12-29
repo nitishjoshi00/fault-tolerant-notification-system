@@ -10,6 +10,7 @@ One small server runs everything. Each channel starts as `simulated`, so switch 
 | A server with 4 GB of memory and Docker | Runs the service | No, check the current price |
 | A Resend account | Email | Yes, up to 100 a day |
 | Two VAPID keys | Browser push | Yes, no account needed |
+| A Claude API key, if an AI should write the drafts | Drafts | No, paid by use. Without it a few plain rules write them |
 | A paid Twilio account and a number | Texts | No. The free trial can't send your own words to an Irish number |
 
 ## 2. Start it
@@ -42,6 +43,7 @@ On an iPhone, add the page to the Home Screen first. Safari only allows push the
 1. Make an API key at Resend. Until your domain is verified there, you can send from `onboarding@resend.dev`, but only to the address of your own Resend account.
 2. For everybody else, add your domain at Resend and copy its DNS records.
 3. Set `EMAIL_PROVIDER=resend`, `RESEND_API_KEY` and `RESEND_FROM`, then run `docker compose up -d`.
+4. At Resend, open Webhooks and add `https://your-domain/hooks/resend` with the events `email.bounced` and `email.complained`. Put its secret in `RESEND_WEBHOOK_SECRET`. Without it, nobody hears about an email that comes back.
 
 ## 5. Switch on texts, last
 
@@ -49,9 +51,15 @@ On an iPhone, add the page to the Home Screen first. Safari only allows push the
 2. Allow only Ireland under Twilio's geographic permissions.
 3. Set `SMS_PROVIDER=twilio` and the three `TWILIO_` values, then run `docker compose up -d`.
 
+Twilio reports texts that never arrive to `/hooks/twilio`. The app gives it that address with every text, so there is nothing to set.
+
 The service allows 50 texts a month, codes included. Change `app.limits.per-month.sms` to raise it.
 
-## 6. Before you share the link
+## 6. Switch on the AI drafts, if you want them
+
+Set `DRAFTS_PROVIDER=claude` and `CLAUDE_API_KEY`. Set a monthly limit in the Claude Console as well. Demo accounts never use it, because anybody can open one.
+
+## 7. Before you share the link
 
 - Send yourself one of each, on a real phone.
 - Switch a channel off on the dashboard, send one, wait for the DLQ, and send it again.

@@ -73,18 +73,19 @@
   hall.changed = () => { keyB(); const n = hall.svc.messages.filter(m => m.at === 'dlq').length; cage.hidden = !n; for (const e of hall.events) { if (e.type === 'dead' && hall.step === 8) text(line2, `${e.m.seat} failed ${e.m.fails > 1 ? e.m.fails + ' times' : 'for good'} and goes in the cage.`); if (e.type === 'restart') text(line2, 'The server is back and carries on where it stopped.'); } };
 
   /* ---------- scrolling ---------- */
-  const top = $('#top'), floor = $('#floor'), end = $('.last'), head = $('.top'), says = $$('.say'), arts = $$('.steps-text article'), rail = $('.rail'); arts.forEach(() => rail.append(el('li'))); const dots = [...rail.children], light = $$('#devices,#proof');
-  const HOLD = 1.25, STEP = .9; let vh = 1, last = 0, stepNow = -1, wait = 0, q = 0, qWant = 0, going = null;
+  const top = $('#top'), floor = $('#floor'), end = $('.last'), head = $('.top'), plain = $$('#why,#plan,#yours,#proof,#real'), says = $$('.say'), arts = $$('.steps-text article'), rail = $('.rail'); arts.forEach(() => rail.append(el('li'))); const dots = [...rail.children], light = $$('#why,#devices,#plan,#proof');
+  const HOLD = 1.25, STEP = .9; let barNow = '', vh = 1, last = 0, stepNow = -1, wait = 0, q = 0, qWant = 0, going = null;
   const measure = () => { vh = stage.clientHeight; };
   const phase = p => { const at = p < .1 ? 'gate' : p < .985 ? 'fly' : 'cabin'; if (stage.dataset.at !== at) { stage.dataset.at = at; if (at !== 'cabin') { closeTicket(); stage.style.cursor = ''; } } stage.style.setProperty('--p', p.toFixed(4)); for (const s of says) { const a = +s.dataset.from, b = +s.dataset.to, on = clamp((p - a) / .07) * clamp((b - p) / .07); s.style.setProperty('--on', on.toFixed(3)); s.style.setProperty('--way', p < (a + b) / 2 ? 1 : -1); } };
   cabin.moved = phase;
   const scroll = () => {
     const y = scrollY, r = floor.getBoundingClientRect(), flight = top.offsetHeight - vh * (1 + HOLD); cabin.go(clamp(y / flight)); 
     if (r.top < vh && r.bottom > 0) { const i = clamp(Math.floor((-r.top + vh * .12) / (vh * STEP)), 0, arts.length - 1); if (i !== stepNow) { stepNow = i; arts.forEach((a, j) => a.classList.toggle('on', j === i)); dots.forEach((d, j) => d.classList.toggle('on', j === i)); clearTimeout(wait); wait = setTimeout(() => hall.enter(i), calm ? 0 : 140); } }
-    const e = end.getBoundingClientRect(); qWant = clamp((vh - e.top) / Math.max(1, Math.min(vh * 1.05, e.height)));
+    const e = end.getBoundingClientRect(); qWant = clamp((vh - e.top) / Math.max(1, Math.min(vh * 1.05, e.height))); if (!calm && !flying && qWant !== q) flying = requestAnimationFrame(fly);
+    const under = plain.find(s => { const b = s.getBoundingClientRect(); return b.top < 34 && b.bottom > 34; }), bar = under ? getComputedStyle(under).backgroundColor : 'transparent'; if (bar !== barNow) { barNow = bar; head.style.setProperty('--bar', bar); }
     head.classList.toggle('dark', light.some(s => { const b = s.getBoundingClientRect(); return b.top < 34 && b.bottom > 34; })); if (Math.abs(y - last) > 6) { head.classList.toggle('away', y > last && y > vh * .5 && !going); last = y; }
   };
-  if (!calm) (function fly() { if (Math.abs(qWant - q) > .0004) { q += (qWant - q) * .09; end.style.setProperty('--q', q.toFixed(4)); } requestAnimationFrame(fly); })(); else end.style.setProperty('--q', '.6');
+  let flying = 0; const fly = () => { q += (qWant - q) * .09; if (Math.abs(qWant - q) < .0004) q = qWant; end.style.setProperty('--q', q.toFixed(4)); flying = q === qWant ? 0 : requestAnimationFrame(fly); }; if (calm) end.style.setProperty('--q', '.6');
   addEventListener('scroll', scroll, { passive: true }); addEventListener('resize', () => { measure(); scroll(); }); measure(); phase(0); scroll();
 
   /** "Tell the passengers": a slow flight up to the cabin, then the messages start. Any touch or key stops the ride. */

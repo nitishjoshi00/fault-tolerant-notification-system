@@ -1,6 +1,6 @@
 # Learning this project
 
-Nine steps, about 40 minutes each. For every step: read the file, break it, then say the answer out loud without looking.
+Eleven steps, about 40 minutes each. For every step: read the file, break it, then say the answer out loud without looking.
 
 ## 1. The trip of one message
 Read `NotificationController`, then `NotificationConsumer`.
@@ -62,6 +62,23 @@ Break it: send two different messages with the same `Idempotency-Key`.
 **Answer:** A caller that got no answer can safely ask again: same key, same message, one notification. A different message under an old key is the caller's mistake, so it gets a 422. Before, it got "accepted" and the message was dropped without a word.
 **Question:** Why do you refuse long texts?
 **Answer:** A text of 1000 characters is billed as up to 15. My cap counted it as one, so the cap didn't protect the bill.
+
+## 10. Who may write to whom
+Read `Receivers.add`, `Receivers.answer` and `Receivers.checkStillYes`.
+Break it: add somebody, say yes, switch EMAIL off, send, press stop, switch EMAIL on.
+**Question:** Somebody says stop while a message to them is waiting. What happens?
+**Answer:** It isn't sent. The yes is read from the database again right before the message leaves, not only when it was accepted. It ends on the DLQ with "They said stop".
+**Then they ask:** Why does the invitation link not say yes by itself? **Answer:** Mail programs open every link to look for viruses. So opening it only shows the question, and a button sends the answer.
+**Then they ask:** Why can't the sender see the link? **Answer:** They could press yes for somebody else.
+
+## 11. One message to fifty people
+Read `Mailings.send`, `NotificationService.requeueMailing` and `HookSignatures`.
+**Question:** One of fifty addresses is wrong. What happens to the other 49?
+**Answer:** Nothing. Each person has a row, a ticket and retries of their own. The sender sees 49 sent and one failed with the reason, and "again" only touches that one.
+**Question:** Twilio said yes, and an hour later the text turns out never to have arrived. How do you know?
+**Answer:** Twilio calls my webhook. I check the signature, because anybody could call that address, set the message to BOUNCED, and send nothing more to a number that doesn't exist.
+**Question:** You let an AI write to people?
+**Answer:** It writes a draft and can't send. It never sees names or addresses. Every time, date, number and link that the person didn't type is marked, and a plain regular expression does that check, not another AI.
 
 ## Quick ones
 - **Why Kafka and not RabbitMQ?** RabbitMQ would do this job too, and has delayed retries through plugins or TTL queues. I wanted Kafka's log: messages stay after they are read, so I can replay them, and consumer groups scale by partition.

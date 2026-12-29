@@ -6,6 +6,8 @@ Sends email, SMS and push messages, and keeps every one of them when something b
 
 Java 25, Spring Boot 4.2, Kafka, PostgreSQL, Redis, Docker.
 
+There is a demo page that runs in your browser and sends nothing real. The service behind it is written and tested, and [docs/go-live.md](docs/go-live.md) lists what has to be bought before it can write to real people.
+
 ![The page: 180 seats on a plane fill up as their messages arrive](docs/page.webp)
 
 ## The idea, in one flight
@@ -77,10 +79,24 @@ The app serves the page in `web/` itself, at `localhost:8080`.
 
 - **The cabin:** tell 180 passengers that their gate changed, then switch off the text company, Kafka or the whole server and see who still gets the news. It runs a copy of the Java rules in the browser (`web/service.js`), and nothing is sent.
 - **The devices:** a computer, a phone and a tablet. In practice they get demo messages. For real, it's your own inbox, phone and browser, after you have proved with a six digit code that an address is yours. A real message always says that it's a test and that no flight is behind it.
+- **The route:** a map of every part. Pick one to see what it does and the code behind it, switch it off to see what the rest does without it, and flip to the setup that a big company would need.
 - **Under the floor:** the same rules as trays on belts, one step at a time, with switches at the end.
+- **Send your own:** a demo account with a list of people. They have to say yes first, a draft is checked for things you never said, and one wrong number doesn't touch the others. In the demo this runs in the browser (`web/accounts.js`). With the service behind the page, the same screen uses `/my`.
+- **Walk me through:** nine stops with the arrow keys, for showing the project to somebody.
 - **`/admin.html`:** the dashboard. Counts, breakers, every try, switches, and putting messages back. It asks for the admin key.
 
+The code that the page shows is cut out of the real files by `e2e/snippets.py`, and the tests fail if the two differ.
+
 The page is plain HTML, CSS and JavaScript without a build step. Its scenes were modelled and rendered in Blender.
+
+## Accounts
+
+- **Login:** a demo account needs a name, and its messages take the whole way and stop just before the real provider. A real account needs an email address and the code that arrives there. There are no passwords. The cookie is `HttpOnly` and `SameSite=Strict`.
+- **Receivers:** adding somebody sends them one fixed question. Only their own yes opens the way, and the same link says stop later. `DeliveryService` asks once more right before a message leaves.
+- **Groups:** one message to up to 50 people is one row and one ticket for each of them, saved in one transaction. The sender sees who didn't get it and why, and can try again for those only.
+- **Drafts:** the AI gets the wish and no names or addresses. It can't send. Every time, date, number and link that the person didn't type is marked. Without a key a few plain rules stand in.
+- **Bounces:** Resend and Twilio report messages that never arrived. The signature is checked, the message becomes `BOUNCED`, and a dead address gets nothing more from anybody.
+- **Limits:** 100 messages and 20 drafts a day for each account, 4 messages a day for each address, and the monthly caps on top.
 
 ## API
 
@@ -91,8 +107,17 @@ The page is plain HTML, CSS and JavaScript without a build step. Its scenes were
 | `POST /verifications/confirm` | Swaps the code for a token. Send it as `X-Recipient-Token` |
 | `GET /notifications/{id}` | Status and every try. The recipient is masked |
 | `GET /notifications?ids=a,b` | The same for up to 30 at once |
+| `POST /login/demo`, `POST /login`, `DELETE /login` | In with a name, in with an email and its code, out |
+| `GET`, `POST /my/receivers`, `DELETE /my/receivers/{id}` | The people on your list |
+| `GET`, `POST /invitations/{secret}` | What the invited person sees, and their yes or no |
+| `POST /my/drafts` | A draft, with everything marked that you never said |
+| `GET`, `POST /my/messages` | One message to several people, and what became of it. `Idempotency-Key` is required |
+| `POST /my/messages/{id}/retry` | Again, for the people who didn't get it |
+| `DELETE /my/account` | Forgets the account with its list and messages |
+| `POST /hooks/resend`, `POST /hooks/twilio` | Where the two report that something came back |
 | `GET /board` | Counts and breaker states |
 | `GET /admin/board` | The same, plus the newest 30 messages |
+| `GET /admin/notifications/{id}` | One message with every try, also from an account |
 | `POST /admin/notifications/{id}/requeue` | Puts one back from the DLQ |
 | `POST /admin/channels/{channel}/requeue` | Puts back everything a channel lost |
 | `PUT /admin/channels/{channel}` | Switches a provider off or on |
@@ -103,8 +128,8 @@ The page is plain HTML, CSS and JavaScript without a build step. Its scenes were
 
 Every push runs two jobs on GitHub:
 
-1. 52 tests with a real Postgres and Redis and an in-memory Kafka. A provider that keeps failing, a message that arrives twice, a consumer that dies while sending, a lost ticket, wrong codes, bad settings, and the exact requests that Resend, Twilio and the push services get.
-2. The files in `deploy/` start the whole service, and a real browser asks for a code, sends a message, switches email off, watches the DLQ, and puts the message back. `e2e/frames_test.py` looks at all 64 pictures of the flight and presses every button, on a laptop and a phone size. Then `e2e/kill_test.py` kills Kafka and sends 100 messages, starts it again, sends 200 more and kills the app halfway. All 300 have to arrive.
+1. 52 tests with a real Postgres and Redis and an in-memory Kafka. A provider that keeps failing, a message that arrives twice, a consumer that dies while sending, a lost ticket, wrong codes, bad settings, and the exact requests that Resend, Twilio, Claude and the push services get. For the accounts: nobody is written to before their yes, a stop counts for a message that is already waiting, one account can't see or touch another's, a second tap sends nothing twice, and a forged webhook is refused.
+2. The files in `deploy/` start the whole service, and a real browser asks for a code, sends a message, switches email off, watches the DLQ, puts the message back, opens a demo account, answers an invitation and stops it again. `e2e/frames_test.py` looks at all 64 pictures of the flight and presses every button, on a laptop and a phone size. Then `e2e/kill_test.py` kills Kafka and sends 100 messages, starts it again, sends 200 more and kills the app halfway. All 300 have to arrive.
 
 No test sends a real email, text or push. That needs keys.
 

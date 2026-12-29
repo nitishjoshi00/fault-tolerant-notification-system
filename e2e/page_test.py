@@ -74,10 +74,43 @@ with sync_playwright() as p:
         email.get_by_role('button', name='Send 1 again').click()
         expect(now).to_contain_text('Done after', timeout=30000)
         expect(inbox).to_have_count(2)
+
+        # a demo account, and the page that somebody sees who was invited
+        page.locator('#yours').scroll_into_view_if_needed()
+        page.locator('#myname').fill('Nitish')
+        page.locator('#door button').click()
+        page.locator('#who').fill('Priya')
+        page.locator('#where').fill(f'priya.{name}@example.com')
+        page.get_by_role('button', name='Ask them').click()
+        expect(page.locator('.tag')).to_have_attribute('data-a', 'INVITED')
+        secret = page.evaluate('Gate.mine.book.people[0].invite')
+        guest = browser.new_context(viewport={'width': size[0], 'height': size[1]}).new_page()
+        guest.on('pageerror', lambda e: errors.append(str(e)))
+        guest.goto(url + '/i#' + secret)
+        expect(guest.locator('#ask')).to_have_text('Nitish would like to send you messages.')
+        expect(guest.locator('#more')).to_contain_text('p***@example.com')
+        guest.screenshot(path=f'e2e/pictures/{name}-5-invitation.png')
+        guest.get_by_role('button', name='Yes').click()
+        expect(guest.locator('#ask')).to_have_text('Nitish can send you messages.')
+        page.reload()  # still logged in, and the answer is there
+        expect(page.locator('.tag')).to_have_attribute('data-a', 'YES')
+        page.locator('#mine').fill('Hello Priya')
+        page.locator('#gone').click()
+        expect(page.locator('#sum')).to_have_text('It arrived.', timeout=15000)
+        guest.get_by_role('button', name='Stop the messages').click()
+        expect(guest.locator('#ask')).to_have_text("Nitish can't send you messages.")
+        page.locator('#mine').fill('Are you there?')
+        page.locator('#gone').click()
+        expect(page.locator('#pen .says-so').last).to_have_text("Priya hasn't said yes")
+        guest.goto(url + '/i#AAAAAAAAAAAAAAAA')
+        guest.reload()
+        expect(guest.locator('#ask')).to_have_text("This link doesn't work.")
         assert not errors, errors
         print(name, 'ok')
 
     assert page.request.get(url + '/actuator/prometheus').status == 404, 'metrics must stay private'
     assert page.request.get(url + '/admin/board').status == 401
+    assert browser.new_context().request.get(url + '/my/receivers').status == 401
+    assert page.request.post(url + '/hooks/resend', data='{}', headers={'content-type': 'application/json'}).status == 401
     browser.close()
 print('ALL GOOD')

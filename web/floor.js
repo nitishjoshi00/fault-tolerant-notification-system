@@ -1,10 +1,18 @@
 /* Under the floor: the way of a message, as trays on belts. The hall is a picture from Blender, seen from an angle where
    equal lengths stay equal, so three small vectors turn a place in the hall (in metres) into a place in the picture.
-   The trays follow the same rules as the rest of the page (service.js). */
+   The trays follow the same rules as the rest of the page (service.js).
+   WebGL draws the hall and its lamps, a plain canvas on top draws the trays and what stands in front of them. */
 (() => {
   const $ = (s, r = document) => r.querySelector(s), { Service, CHANNELS } = window.Gate, root = $('#floor'); if (!root) return;
   const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), IW = 3200, IH = 1664;
-  const hall = $('#hall'), bg = $('.bg', hall), fg = $('.fg', hall), trays = $('#trays'), glow = $('#glow'), ink = trays.getContext('2d'), lit = glow.getContext('2d');
+  const hall = $('#hall'), bg = $('.bg', hall), fg = $('.fg', hall), trays = $('#trays'), room = $('#room'), ink = trays.getContext('2d'), X = window.Gate.screen, gl = X.context(room), pace = new X.Pace();
+  /* the picture, a little sharper, dark until the lamps come on, fading out at the bottom, and up to 14 coloured lights on it */
+  const VERT = 'attribute vec2 p;varying vec2 q;void main(){q=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0.,1.);}', LIGHTS = 14;
+  const FRAG = `precision highp float;varying vec2 q;uniform sampler2D hall;uniform vec2 size,px;uniform vec4 cam;uniform float lamps,sharp;uniform vec4 spot[${LIGHTS}];uniform vec4 tint[${LIGHTS}];${X.SHARP}
+  void main(){vec2 s=q*size,u=(s-cam.xy)/cam.zw;vec3 c=vec3(0.);if(u.x>=0.&&u.x<=1.&&u.y>=0.&&u.y<=1.)c=crisp(hall,u,px,sharp)*smoothstep(1.,.80,u.y);c=mix(vec3(.047,.078,.090),c,smoothstep(1.,.80,u.y))*lamps;
+    for(int i=0;i<${LIGHTS};i++){if(tint[i].a<=0.)continue;float d=length(s-spot[i].xy)/spot[i].z;if(d>=1.)continue;float a=tint[i].a*(d<.35?mix(1.,.35,d/.35):mix(.35,0.,(d-.35)/.65));c=1.-(1.-c)*(1.-tint[i].rgb*a);}gl_FragColor=vec4(c,1.);}`;
+  let shader = null, picture = null, lights = [], born = 0; const spots = new Float32Array(LIGHTS * 4), tints = new Float32Array(LIGHTS * 4);
+  const setup = () => { shader = X.program(gl, VERT, FRAG); X.triangle(gl); };
   const LANE = { EMAIL: 3.4, SMS: 0, PUSH: -3.4 }, HUE = { EMAIL: '85,183,234', SMS: '255,98,38', PUSH: '244,242,235' }, BAY = [30.2, 25.8, 21.4], BELT = .83, svc = new Service(); svc.count = 100;
   let P = null, art = {}, W = 0, H = 0, dpr = 1, step = 0, seen = false, tick = 0, items = new Map(), ghosts = [], cam = null, camTo = null, drag = null, held = 0;
   const proj = (x, y, z = 0) => [(P.o[0] + P.x[0] * x + P.y[0] * y + P.z[0] * z) * IW, (P.o[1] + P.x[1] * x + P.y[1] * y + P.z[1] * z) * IH];
@@ -62,30 +70,41 @@
   /* ---------- drawing ---------- */
   const path = (c, pts) => { c.beginPath(); pts.forEach((p, i) => { const q = at(...p); i ? c.lineTo(...q) : c.moveTo(...q); }); c.closePath(); };
   const tray = (t, name, a) => {
-    const im = art[name]; if (!im || a < .02) return; const [x, y] = at(t.x, t.y, t.z), k = cam.s * P.ppm / P.tray.ppm, w = 192 * k, h = 144 * k; if (x < -w || x > W + w || y < -h || y > H + h) return;
+    const im = art[name]; if (!im || a < .02) return; const [x, y] = at(t.x, t.y, t.z), k = cam.s * P.ppm / P.tray.ppm, w = im.naturalWidth * k, h = im.naturalHeight * k; if (x < -w || x > W + w || y < -h || y > H + h) return;
     ink.globalAlpha = a * .5; ink.fillStyle = '#05090b'; path(ink, [[t.x - .5, t.y - .47, t.z], [t.x + .66, t.y - .47, t.z], [t.x + .66, t.y + .3, t.z], [t.x - .5, t.y + .3, t.z]]); ink.fill();
     ink.globalAlpha = a; ink.drawImage(im, x - P.tray.c[0] * k, y - P.tray.c[1] * k, w, h);
     if (cam.s * P.ppm > 19) { const o = at(t.x, t.y, t.z + .19), sx = cam.s * IW, sy = cam.s * IH; ink.save(); ink.transform(P.x[0] * sx, P.x[1] * sy, -P.y[0] * sx, -P.y[1] * sy, ...o); ink.fillStyle = name === 'DLQ' ? '#fff' : '#12242b'; ink.font = '790 .36px Mona,sans-serif'; ink.textAlign = 'center'; ink.textBaseline = 'middle'; ink.fillText(t.label || t.m.seat || '', 0, .02); ink.restore(); }
     ink.globalAlpha = 1;
   };
   const tag = (x, y, z, s, bad) => { const [a, b] = at(x, y, z), f = clamp(cam.s * P.ppm * .62, 14, 26); ink.font = `700 ${f}px B612,sans-serif`; const w = ink.measureText(s).width + f; ink.fillStyle = bad ? '#d93c17' : '#f3f5f4'; ink.beginPath(); ink.roundRect(a - w / 2, b - f * .85, w, f * 1.7, f * .25); ink.fill(); ink.fillStyle = bad ? '#fff' : '#12242b'; ink.textAlign = 'center'; ink.textBaseline = 'middle'; ink.fillText(s, a, b + 1); };
-  const spotlight = (x, y, z, r, rgb, a) => { if (a < .02) return; const [p, q] = at(x, y, z), R = r * P.ppm * cam.s, g = lit.createRadialGradient(p, q, 0, p, q, R); g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(.35, `rgba(${rgb},${a * .35})`); g.addColorStop(1, `rgba(${rgb},0)`); lit.fillStyle = g; lit.fillRect(p - R, q - R, R * 2, R * 2); };
+  const spotlight = (x, y, z, r, rgb, a) => { if (a >= .02 && lights.length < LIGHTS) lights.push([...at(x, y, z), r * P.ppm * cam.s, rgb, Math.min(1, a)]); };
+  /** What stands on the plain canvas gets the same light, but only where there is something. */
+  const shine = () => { ink.globalCompositeOperation = 'source-atop'; for (const [p, q, R, rgb, a] of lights) { if (p < -R || p > W + R || q < -R || q > H + R) continue; const g = ink.createRadialGradient(p, q, 0, p, q, R); g.addColorStop(0, `rgba(${rgb},${a * .8})`); g.addColorStop(.35, `rgba(${rgb},${a * .28})`); g.addColorStop(1, `rgba(${rgb},0)`); ink.fillStyle = g; ink.fillRect(p - R, q - R, R * 2, R * 2); } ink.globalCompositeOperation = 'source-over'; };
+  /* the lamps come on, one group after the other */
+  const START = [[0, .1], [120, .55], [195, .16], [450, .18], [540, .8], [630, .42], [930, .5], [1050, 1.12], [1500, 1]], level = ms => { if (calm || ms >= 1500) return 1; let i = 1; while (START[i][0] < ms) i++; const [a, b] = [START[i - 1], START[i]]; return a[1] + (b[1] - a[1]) * (ms - a[0]) / (b[0] - a[0]); };
+  let shown = '';
+  const backdrop = lamps => { // most of the time only trays move, and then the hall behind them can stay as it is
+    const off = Math.hypot(camTo.x - cam.x, camTo.y - cam.y) + Math.abs(camTo.s - cam.s) * IW, crisp = .32 * clamp(1.6 - off / 30), now = [cam.x.toFixed(1), cam.y.toFixed(1), cam.s.toFixed(4), lamps.toFixed(2), crisp.toFixed(2), room.width, lights.map(l => l.map(v => typeof v === 'number' ? v.toFixed(2) : v))].join(); if (now === shown) return; shown = now;
+    gl.viewport(0, 0, room.width, room.height); gl.useProgram(shader.p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, picture); const u = shader.u; gl.uniform1i(u.hall, 0); gl.uniform2f(u.size, W, H); gl.uniform4f(u.cam, cam.x, cam.y, IW * cam.s, IH * cam.s); gl.uniform2f(u.px, W / room.width / (IW * cam.s), H / room.height / (IH * cam.s)); gl.uniform1f(u.lamps, lamps); gl.uniform1f(u.sharp, crisp);
+    tints.fill(0); lights.forEach(([x, y, r, rgb, a], i) => { const c = rgb.split(',').map(v => v / 255); spots.set([x, y, r, 0], i * 4); tints.set([...c, a], i * 4); }); gl.uniform4fv(u.spot, spots); gl.uniform4fv(u.tint, tints); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  };
   let dark = 0, roll = 0;
   const draw = (now, dt, more) => {
-    const m = `translate(${cam.x.toFixed(2)}px,${cam.y.toFixed(2)}px) scale(${cam.s.toFixed(5)})`; bg.style.transform = fg.style.transform = m;
-    for (const [c, k] of [[trays, ink], [glow, lit]]) { k.setTransform(dpr, 0, 0, dpr, 0, 0); k.clearRect(0, 0, W, H); }
+    if (!picture) bg.style.transform = `translate(${cam.x.toFixed(2)}px,${cam.y.toFixed(2)}px) scale(${cam.s.toFixed(5)})`; lights = []; if (!born) born = now; const lamps = level(now - born);
+    ink.setTransform(dpr, 0, 0, dpr, 0, 0); ink.clearRect(0, 0, W, H); ink.imageSmoothingQuality = 'high'; ink.globalAlpha = lamps < 1 ? lamps * lamps : 1;
     const off = svc.kafka && svc.server ? 0 : 1; dark += (off - dark) * (1 - Math.exp(-dt / 120)); roll = (roll + dt / 1000 * 3.2 * (1 - dark)) % 2.4;
     // moving seams on the belts, and their lamps going out when Kafka stops
     ink.strokeStyle = 'rgba(170,190,198,.13)'; ink.lineWidth = Math.max(1, cam.s * 3); const seam = (x0, x1, y, way = 1) => { for (let x = x0 + (way > 0 ? roll : 2.4 - roll); x < x1; x += 2.4) { ink.beginPath(); ink.moveTo(...at(x, y - .46, .826)); ink.lineTo(...at(x, y + .46, .826)); ink.stroke(); } }; seam(-2, 10.4, 0); for (const c of CHANNELS) seam(12.6, 33.4, LANE[c]); seam(18.2, 33, -7.4, -1);
     if (dark > .02) for (const c of CHANNELS) { ink.globalAlpha = dark * .82; ink.fillStyle = '#0b1215'; path(ink, [[12.2, LANE[c] - .66, .86], [33.6, LANE[c] - .66, .86], [33.6, LANE[c] - .5, .80], [12.2, LANE[c] - .5, .80]]); ink.fill(); path(ink, [[12.2, LANE[c] - .67, .74], [33.6, LANE[c] - .67, .74], [33.6, LANE[c] - .67, .92], [12.2, LANE[c] - .67, .92]]); ink.fill(); path(ink, [[12.2, LANE[c] + .5, .82], [33.6, LANE[c] + .5, .82], [33.6, LANE[c] + .68, .90], [12.2, LANE[c] + .68, .90]]); ink.fill(); ink.globalAlpha = 1; }
     const all = [...items.values()].map(t => [t, t.m.at === 'dlq' || t.m.never ? 'DLQ' : t.m.channel, t.a]).concat(ghosts.map(g => [g, g.m.channel, g.a])); all.sort((a, b) => (b[0].y * .72 - b[0].x * .34 - b[0].z * .6) - (a[0].y * .72 - a[0].x * .34 - a[0].z * .6)); for (const q of all) tray(...q);
     for (const g of ghosts) if (g.said) { ink.globalAlpha = g.a; tag(g.x, g.y, g.z + 2.0, 'already taken'); ink.globalAlpha = 1; }
+    ink.globalAlpha = Math.min(1, lamps); if (front) for (const [x0, y0, x1, y1] of P.front || [[0, 0, 1, 1]]) { const x = cam.x + x0 * IW * cam.s, y = cam.y + y0 * IH * cam.s, w = (x1 - x0) * IW * cam.s, h = (y1 - y0) * IH * cam.s; if (x > W || y > H || x + w < 0 || y + h < 0) continue; const fw = front.naturalWidth, fh = front.naturalHeight; ink.drawImage(front, x0 * fw, y0 * fh, (x1 - x0) * fw, (y1 - y0) * fh, x, y, w, h); } ink.globalAlpha = 1;
     if (more.box > 0) tag(-2.2, 0, 2.9, '+' + more.box); for (const c of CHANNELS) if (more[c] > 0) tag(12.2, LANE[c], 1.9, '+' + more[c]); if (more.cage > 0) tag(39, -9, 3.1, more.caged + ' in the cage', true);
     // lamps
     const blink = .55 + .45 * Math.sin(now / 160);
     for (const c of CHANNELS) { const s = svc.channels[c], y = LANE[c]; flash[c] *= Math.exp(-dt / 170); spotlight(34.7, y, 1.5, 3.4, '255,214,160', flash[c] * .55); if (!s.up) { spotlight(34.7, y, 1.6, 2.6, '255,50,18', .72); } if (s.breaker.state !== 'CLOSED') { spotlight(30.4, y - 1.3, 1.5, 1.9, s.breaker.state === 'OPEN' ? '255,46,14' : '255,176,60', blink); tagLater.push([30.4, y - 1.1, 2.7, s.breaker.state === 'OPEN' ? 'open' : 'testing', s.breaker.state === 'OPEN']); } }
-    for (const t of tagLater.splice(0)) tag(...t);
     if (more.caged) spotlight(41.3, -8.9, 2.7, 2.4, '255,42,18', .35 + .35 * blink);
+    shine(); for (const t of tagLater.splice(0)) tag(...t); if (picture) backdrop(lamps);
   };
   const tagLater = [];
 
@@ -104,12 +123,14 @@
 
   let rest = 0, before = 0;
   const loop = now => {
-    if (!seen || document.hidden) { tick = 0; return; } tick = requestAnimationFrame(loop); const dt = Math.min(60, now - before); before = now; if (!P || !W) return;
+    if (!seen || document.hidden) { tick = 0; return; } tick = requestAnimationFrame(loop); const gap = now - before, dt = Math.min(60, gap); before = now; if (!P || !W) return; if (pace.took(gap)) size();
     traffic(dt); svc.tick(dt); window.Gate.hall.events = svc.drain(); window.Gate.hall.changed(); const more = move(dt); copies(dt); look(now); if (!cam) cam = { ...camTo }; const f = calm ? 1 : 1 - Math.exp(-dt / 380); for (const k of ['s', 'x', 'y']) cam[k] += (camTo[k] - cam[k]) * f; draw(now, dt, more);
   };
   const wake = () => { if (!tick && seen && !document.hidden) { before = performance.now(); tick = requestAnimationFrame(loop); } };
-  const size = () => { W = hall.clientWidth; H = hall.clientHeight; dpr = Math.min(devicePixelRatio || 1, 2); for (const c of [trays, glow]) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); } if (P) { look(0); cam = { ...camTo }; } };
-  const load = async () => { const get = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; }); P = await (await fetch('img/hall.json')).json(); size(); for (const k of [...CHANNELS, 'DLQ']) art[k] = await get(`img/tray-${k}.webp`); };
+  const size = () => { W = hall.clientWidth; H = hall.clientHeight; dpr = Math.min(devicePixelRatio || 1, 2.5); if (W * dpr > 3200) dpr = 3200 / W; dpr = Math.max(Math.min(1, dpr), dpr * pace.scale); for (const c of [trays, room]) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); } shown = ''; if (P && !(cam && tick)) { look(0); cam = { ...camTo }; } };
+  const load = async () => { const get = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; }); P = await (await fetch('img/hall.json')).json(); size(); const x = P.large && (W < 760 || W * dpr > 1800) ? '-x' : ''; for (const k of [...CHANNELS, 'DLQ']) art[k] = await get(`img/tray-${k}.webp`); front = await get(`img/hall-front${x}.webp`);
+    if (gl) { const pic = await X.unpack(await X.file(`img/hall${x}.webp`), gl.getParameter(gl.MAX_TEXTURE_SIZE)); if (!shader) setup(); picture = await X.bigTexture(gl, pic, true); shown = ''; hall.classList.add('live'); } };
+  let front = null; room.addEventListener('webglcontextlost', e => { e.preventDefault(); picture = shader = null; hall.classList.remove('live'); }); room.addEventListener('webglcontextrestored', () => { load().catch(() => {}); });
   let loaded = false; new IntersectionObserver(([e]) => { if (e.isIntersecting && !loaded) { loaded = true; load().catch(x => console.warn('The hall did not load.', x)); } }, { rootMargin: '120%' }).observe(root);
   new IntersectionObserver(([e]) => { seen = e.isIntersecting; wake(); }).observe(root); document.addEventListener('visibilitychange', wake); new ResizeObserver(size).observe(hall);
   // on a phone the visitor can push the hall sideways

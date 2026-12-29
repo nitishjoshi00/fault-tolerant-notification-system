@@ -5,22 +5,23 @@
   const $ = (s, r = document) => r.querySelector(s), G = window.Gate, stage = $('#stage'); if (!stage) return;
   const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), ease = x => x * x * (3 - 2 * x);
   const LAST = 63, ROWS = 30, COLS = 6, N = ROWS * COLS, LETTER = 'ABCDEF', SEAT_Y = [-1.44, -.97, -.5, .5, .97, 1.44];
-  const canvas = $('#sky'), over = $('#sparks'), ink = over.getContext('2d'), gl = canvas.getContext('webgl', { alpha: false, antialias: false, powerPreference: 'high-performance' }), flat = gl ? null : canvas.getContext('2d'), still = calm || !gl;
-  let tall = null, W = 0, H = 0, dpr = 1, info = null, seats = [], plates = {}, frames = [], cache = new Map(), at = 0, want = 0, dirty = true, seen = true, tick = 0;
+  const SHARP = .3, canvas = $('#sky'), over = $('#sparks'), ink = over.getContext('2d'), X = G.screen, gl = X.context(canvas), flat = gl ? null : canvas.getContext('2d'), still = calm || !gl;
+  let tall = null, W = 0, H = 0, dpr = 1, info = null, seats = [], plates = {}, frames = [], cache = new Map(), at = 0, want = 0, way = 1, dirty = true, seen = true, tick = 0;
 
   /* ---------- pictures ---------- */
   const img = src => new Promise((ok, no) => { const i = new Image(); i.decoding = 'async'; i.onload = () => ok(i); i.onerror = no; i.src = src; });
-  const texture = (source, unit = 0) => { if (!gl) return source; const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); if (source) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, source); return t; };
+  /** A picture as a texture, or as it is for the plain canvas. */
+  const plate = async src => gl ? X.bigTexture(gl, await X.unpack(await X.file(src), gl.getParameter(gl.MAX_TEXTURE_SIZE)), true) : img(src);
 
   /* ---------- shaders ---------- */
   const VERT = 'attribute vec2 p;varying vec2 v;uniform vec4 fit;void main(){v=(p*.5+.5)*fit.xy+fit.zw;v.y=1.-v.y;gl_Position=vec4(p,0.,1.);}';
-  const FILM = 'precision highp float;varying vec2 v;uniform sampler2D a,b,z;uniform float mixed,deep,dim;uniform vec2 eye;void main(){vec2 w=vec2(v.x,min(v.y,1.));vec2 u=w;if(deep>0.){float d=0.;vec2 s=vec2(0.);for(int i=0;i<4;i++){d=texture2D(z,u+s).r;s=eye*(d-.28);}u+=s*deep;}vec3 c=mix(texture2D(a,u).rgb,texture2D(b,w).rgb,mixed);c=mix(c,vec3(.10,.14,.165),smoothstep(.992,1.03,v.y));gl_FragColor=vec4(c*dim,1.);}';
+  const FILM = 'precision highp float;varying vec2 v;uniform sampler2D a,b,z;uniform float mixed,deep,dim,sharp;uniform vec2 eye,px;' + X.SHARP + 'void main(){vec2 w=vec2(v.x,min(v.y,1.));vec2 u=w;if(deep>0.){float d=0.;vec2 s=vec2(0.);for(int i=0;i<4;i++){d=texture2D(z,u+s).r;s=eye*(d-.28);}u+=s*deep;}vec3 c=mix(crisp(a,u,px,sharp),mixed>0.?crisp(b,w,px,sharp):vec3(0.),mixed);c=mix(c,vec3(.10,.14,.165),smoothstep(.992,1.03,v.y));gl_FragColor=vec4(c*dim,1.);}';
   /* seat: r = knows, g = light, b = lost, a = trying again. cab: where the cabin sits in the picture. */
-  const CABIN = `precision highp float;varying vec2 v;uniform sampler2D a,b,seat;uniform vec4 cab;uniform vec2 dir;uniform float time,dim,pick,wave;uniform vec2 pickAt;
+  const CABIN = `precision highp float;varying vec2 v;uniform sampler2D a,b,seat;uniform vec4 cab;uniform vec2 dir;uniform float time,dim,pick,wave,sharp;uniform vec2 pickAt,px;${X.SHARP}
   float row(float y){return y<-1.205?0.:y<-.735?1.:y<0.?2.:y<.735?3.:y<1.205?4.:5.;}
   float mid(float c){return c<.5?-1.44:c<1.5?-.97:c<2.5?-.5:c<3.5?.5:c<4.5?.97:1.44;}
   vec4 at(float r,float c){return (r<-.5||r>29.5)?vec4(0.):texture2D(seat,vec2((c+.5)/6.,(r+.5)/30.));}
-  void main(){vec2 w=vec2(v.x,min(v.y,1.));vec3 off=texture2D(a,w).rgb,on=texture2D(b,w).rgb;vec2 q=vec2(dot(v-cab.xy,dir),dot(v-cab.xy,vec2(-dir.y,dir.x)));
+  void main(){vec2 w=vec2(v.x,min(v.y,1.));vec3 off=crisp(a,w,px,sharp),on=crisp(b,w,px,sharp);vec2 q=vec2(dot(v-cab.xy,dir),dot(v-cab.xy,vec2(-dir.y,dir.x)));
     float r=q.x/cab.z,y=q.y/cab.w,inside=smoothstep(1.80,1.68,abs(y))*smoothstep(-1.4,-.8,r)*smoothstep(30.4,29.8,r);
     float c=row(y),i=floor(r+.44),f=fract(r+.44);vec4 s=at(i,c);
     float n=mix(at(i-1.,c).r,s.r,smoothstep(0.,.07,f));float body=smoothstep(.255,.225,abs(y-mid(c)));
@@ -34,9 +35,9 @@
     col+=vec3(1.,.80,.52)*inside*exp(-(r-wave)*(r-wave)*.16)*(.30+.45*halo);
     if(pick>.5){float e=length(vec2((r-pickAt.x)*.79,y-mid(pickAt.y)));col+=vec3(1.)*smoothstep(.045,.0,abs(e-.36))*.95*inside;}
     col=mix(col,vec3(.10,.14,.165),smoothstep(.992,1.03,v.y));gl_FragColor=vec4(col*dim,1.);}`;
-  const program = frag => { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, frag]]) { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(h)); gl.attachShader(p, h); } gl.bindAttribLocation(p, 0, 'p'); gl.linkProgram(p); const u = {}; for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) { const k = gl.getActiveUniform(p, i).name; u[k] = gl.getUniformLocation(p, k); } return { p, u }; };
+  const program = frag => X.program(gl, VERT, frag);
   let film, cabin, seatTex; const seatData = new Uint8Array(N * 4), sofar = new Float32Array(N * 4), goal = new Float32Array(N * 4);
-  const setup = () => { film = program(FILM); cabin = program(CABIN); const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); seatTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, seatTex); for (const [k, x] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST]]) gl.texParameteri(gl.TEXTURE_2D, k, x); };
+  const setup = () => { film = program(FILM); cabin = program(CABIN); X.triangle(gl); seatTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, seatTex); for (const [k, x] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST]]) gl.texParameteri(gl.TEXTURE_2D, k, x); };
   if (gl) setup();
 
   /* ---------- loading: what is on screen first, the flight afterwards, rough to fine ---------- */
@@ -44,14 +45,19 @@
   const load = async () => {
     const me = ++run, k = tall ? 't' : 'd'; plates = {}; frames = []; cache.forEach(t => gl.deleteTexture(t)); cache.clear();
     info = await (await fetch(`img/cabin-${k}.json`)).json(); if (me !== run) return; seats = info.seats.map(([r, c, x, y]) => ({ r, c, x, y })); grid(); want = toFrame(asked); place();
-    const [hero, depth] = await Promise.all([img(`img/hero-${k}.webp`), img(`img/hero-${k}-z.webp`)]); if (me !== run) return; plates.hero = texture(hero); plates.depth = texture(depth); dirty = true; requestAnimationFrame(() => stage.classList.add('live'));
-    const [off, on] = await Promise.all([img(`img/cabin-${k}-off.webp`), img(`img/cabin-${k}-on.webp`)]); if (me !== run) return; plates.off = texture(off); plates.on = texture(on); dirty = true; stage.classList.add('ready');
+    const [hero, depth] = await Promise.all([plate(`img/hero-${k}.webp`), plate(`img/hero-${k}-z.webp`)]); if (me !== run) return; plates.hero = hero; plates.depth = depth; dirty = true; requestAnimationFrame(() => stage.classList.add('live'));
+    const [off, on] = await Promise.all([plate(`img/cabin-${k}-off.webp`), plate(`img/cabin-${k}-on.webp`)]); if (me !== run) return; plates.off = off; plates.on = on; dirty = true; stage.classList.add('ready');
     if (still) return; const order = [], done = new Set(); for (const step of [16, 8, 4, 2, 1]) for (let i = 0; i <= LAST; i += step) if (!done.has(i)) { done.add(i); order.push(i); } order.splice(5, 0, LAST);
-    const next = async () => { while (order.length && me === run) { const i = order.shift(); if (frames[i]) continue; try { frames[i] = await img(`img/flight/${k}${String(i).padStart(2, '0')}.webp`); dirty = true; } catch { /* one missing picture: its neighbours fill the gap */ } } }; await Promise.all([next(), next(), next(), next()]); stage.classList.add('full');
+    const large = info.large && canvas.width > 2000, next = async () => { while (order.length && me === run) { const i = order.shift(); if (frames[i]) continue; try { frames[i] = await X.file(`img/flight/${large && info.fine ? 'x' : k}${String(i).padStart(2, '0')}.webp`); dirty = true; } catch { /* one missing picture: its neighbours fill the gap */ } } }; await Promise.all([next(), next(), next(), next()]); stage.classList.add('full');
+    if (large && !tall) for (const [name, src] of [['off', 'cabin-x-off'], ['on', 'cabin-x-on'], ['hero', 'hero-x']]) { const t = await plate(`img/${src}.webp`); if (me !== run) return gl.deleteTexture(t); gl.deleteTexture(plates[name]); plates[name] = t; dirty = true; }
   };
-  /** The nearest loaded picture to i, decoded away from the main thread and kept as a texture for a while. */
+  /** The nearest picture to i. They are unpacked in the background, two at a time, and the ones around i are kept. */
+  const KEEP = matchMedia('(max-width:760px)').matches ? 9 : 12; let unpacking = 0; const asked_ = new Set();
   const frame = i => {
-    for (const j of [i, i - 1, i + 1, i - 2, i + 2, i + 3, i - 3]) if (j >= 0 && j <= LAST && frames[j] && !cache.has(j) && !frames[j].asked) { const f = frames[j], me = run; f.asked = true; f.decode().then(() => { f.asked = false; if (me !== run) return; cache.set(j, texture(f)); while (cache.size > 14) { let far = null; for (const q of cache.keys()) if (far === null || Math.abs(q - at) > Math.abs(far - at)) far = q; gl.deleteTexture(cache.get(far)); cache.delete(far); } dirty = true; }).catch(() => { f.asked = false; }); }
+    for (const j of [i, i + way, i - way, i + 2 * way, i + 3 * way, i - 2 * way, i + 4 * way]) {
+      if (unpacking > 1) break; if (j < 0 || j > LAST || !frames[j] || cache.has(j) || asked_.has(j)) continue; const me = run; asked_.add(j); unpacking++;
+      X.unpack(frames[j]).then(pic => { if (me !== run || Math.abs(j - at) > 8) { if (pic.close) pic.close(); return; } cache.set(j, X.texture(gl, pic, pic.width > canvas.width * 1.25)); while (cache.size > KEEP) { let far = null; for (const q of cache.keys()) if (far === null || Math.abs(q - at) > Math.abs(far - at)) far = q; gl.deleteTexture(cache.get(far)); cache.delete(far); } }).catch(() => {}).finally(() => { unpacking--; asked_.delete(j); dirty = true; });
+    }
     let best = null; for (const j of cache.keys()) if (best === null || Math.abs(j - i) < Math.abs(best - i)) best = j; return best === null ? null : cache.get(best);
   };
 
@@ -73,8 +79,9 @@
   const toScreen = (x, y) => [(x - fit[2]) / fit[0] * W, (1 - (1 - y - fit[3]) / fit[1]) * H], fromScreen = (x, y) => [x / W * fit[0] + fit[2], 1 - ((1 - y / H) * fit[1] + fit[3])];
   const seatAt = (px, py) => { const [x, y] = fromScreen(px, py), n = [-dir[1], dir[0]], r = ((x - cab[0]) * dir[0] + (y - cab[1]) * dir[1]) / cab[2], w = ((x - cab[0]) * n[0] + (y - cab[1]) * n[1]) / cab[3]; if (r < -.7 || r > ROWS - .3 || Math.abs(w) > 1.85) return null; let c = 0; SEAT_Y.forEach((q, i) => { if (Math.abs(q - w) < Math.abs(SEAT_Y[c] - w)) c = i; }); return clamp(Math.round(r), 0, ROWS - 1) * COLS + c; };
 
+  const pace = new X.Pace();
   const size = () => {
-    W = stage.clientWidth; H = stage.clientHeight; dpr = Math.min(devicePixelRatio || 1, W < 760 ? 2.5 : 2); if (W * dpr > 2560) dpr = 2560 / W;
+    W = stage.clientWidth; H = stage.clientHeight; dpr = Math.min(devicePixelRatio || 1, W < 760 ? 2.5 : 2); if (W * dpr > 3200) dpr = 3200 / W; dpr = Math.max(Math.min(1, dpr), dpr * pace.scale);
     canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); over.width = Math.round(W * dpr); over.height = Math.round(H * dpr);
     const t = W / H < .82; if (t !== tall) { tall = t; load().catch(e => console.warn('The pictures did not load.', e)); } place(); dirty = true;
   };
@@ -111,10 +118,11 @@
   /* ---------- one picture ---------- */
   let eye = [0, 0], eyeWant = [0, 0];
   const bind = (t, unit) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); };
-  const film_ = (a, b, mixed, deep) => { gl.useProgram(film.p); bind(a, 0); bind(b, 1); bind(plates.depth, 2); gl.uniform1i(film.u.a, 0); gl.uniform1i(film.u.b, 1); gl.uniform1i(film.u.z, 2); gl.uniform1f(film.u.mixed, mixed); gl.uniform1f(film.u.deep, deep); gl.uniform1f(film.u.dim, 1); gl.uniform2f(film.u.eye, ...eye); gl.uniform4f(film.u.fit, ...fit); gl.drawArrays(gl.TRIANGLES, 0, 3); };
+  const rest = () => clamp(1 - Math.abs(Math.round(want) - at) * 1.5); // while it moves nobody sees the difference, and it saves half of the work
+  const film_ = (a, b, mixed, deep) => { gl.useProgram(film.p); bind(a, 0); bind(b, 1); bind(plates.depth, 2); gl.uniform1i(film.u.a, 0); gl.uniform1i(film.u.b, 1); gl.uniform1i(film.u.z, 2); gl.uniform1f(film.u.mixed, mixed); gl.uniform1f(film.u.deep, deep); gl.uniform1f(film.u.dim, 1); gl.uniform2f(film.u.eye, ...eye); gl.uniform1f(film.u.sharp, SHARP * rest()); gl.uniform2f(film.u.px, fit[0] / canvas.width, fit[1] / canvas.height); gl.uniform4f(film.u.fit, ...fit); gl.drawArrays(gl.TRIANGLES, 0, 3); };
   const cabin_ = now => {
     gl.useProgram(cabin.p); bind(plates.off, 0); bind(plates.on, 1); bind(seatTex, 2); for (let i = 0; i < N * 4; i++) seatData[i] = clamp(sofar[i]) * 255; gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, COLS, ROWS, 0, gl.RGBA, gl.UNSIGNED_BYTE, seatData); const u = cabin.u;
-    gl.uniform1i(u.a, 0); gl.uniform1i(u.b, 1); gl.uniform1i(u.seat, 2); gl.uniform4f(u.cab, ...cab); gl.uniform2f(u.dir, ...dir); gl.uniform1f(u.time, now / 1000); gl.uniform1f(u.dim, 1); gl.uniform1f(u.wave, wave); gl.uniform1f(u.pick, picked >= 0 ? 1 : 0); gl.uniform2f(u.pickAt, Math.floor(Math.max(0, picked) / COLS), Math.max(0, picked) % COLS); gl.uniform4f(u.fit, ...fit); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.uniform1i(u.a, 0); gl.uniform1i(u.b, 1); gl.uniform1i(u.seat, 2); gl.uniform4f(u.cab, ...cab); gl.uniform2f(u.dir, ...dir); gl.uniform1f(u.time, now / 1000); gl.uniform1f(u.dim, 1); gl.uniform1f(u.sharp, SHARP); gl.uniform2f(u.px, fit[0] / canvas.width, fit[1] / canvas.height); gl.uniform1f(u.wave, wave); gl.uniform1f(u.pick, picked >= 0 ? 1 : 0); gl.uniform2f(u.pickAt, Math.floor(Math.max(0, picked) / COLS), Math.max(0, picked) % COLS); gl.uniform4f(u.fit, ...fit); gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
   const draw = now => {
     gl.viewport(0, 0, canvas.width, canvas.height); if (!plates.hero) return; const i = Math.floor(at), f = at - i;
@@ -130,14 +138,14 @@
     const iw = plates.on.naturalWidth, ih = plates.on.naturalHeight, long = Math.abs(cab[2]), wide = Math.abs(cab[3]) * .47, cw = tall ? wide : long, ch = tall ? long : wide, lead = long * .06;
     seats.forEach((s, i) => { const x = s.x - cw / 2 + dir[0] * lead, y = s.y - ch / 2 + dir[1] * lead, box = [x0 + x * w, y0 + y * h, cw * w, ch * h], [know, , lost, again] = goal.subarray(i * 4, i * 4 + 4); if (know) flat.drawImage(plates.on, x * iw, y * ih, cw * iw, ch * ih, ...box); if (lost) { flat.fillStyle = 'rgba(217,45,16,.72)'; flat.fillRect(...box); } if (again) { flat.strokeStyle = '#ff8a2a'; flat.lineWidth = 2; flat.strokeRect(box[0] + 2, box[1] + 2, box[2] - 4, box[3] - 4); } });
   };
-  let before = 0; // the camera always comes to rest on a whole frame: two frames are only mixed while it moves
+  let before = 0, busy = false; // the camera always comes to rest on a whole frame: two frames are only mixed while it moves
   const loop = now => {
-    if (!seen || document.hidden) { tick = 0; return; } tick = requestAnimationFrame(loop); const dt = Math.min(60, now - before); before = now;
-    const p = still ? (want > LAST / 2 ? LAST : 0) : Math.round(want), step = 1 - Math.exp(-dt / 95); if (Math.abs(p - at) > .002) { at += (p - at) * (still ? 1 : step); if (Math.abs(p - at) < .01) at = p; place(); dirty = true; G.cabin.moved && G.cabin.moved(toScroll(at)); }
+    if (!seen || document.hidden) { tick = 0; return; } tick = requestAnimationFrame(loop); const gap = now - before, dt = Math.min(60, gap); before = now; if (busy && pace.took(gap)) size();
+    const p = still ? (want > LAST / 2 ? LAST : 0) : Math.round(want), step = 1 - Math.exp(-dt / 95); if (Math.abs(p - at) > .002) { way = p > at ? 1 : -1; at += (p - at) * (still ? 1 : step); if (Math.abs(p - at) < .01) at = p; place(); dirty = true; G.cabin.moved && G.cabin.moved(toScroll(at)); }
     if (at < 1 && !still) { eyeWant[2] = (eyeWant[2] || 0) + dt; const d = eyeWant[2] / 1000, tx = eyeWant[0] + Math.sin(d * .33) * .0022, ty = eyeWant[1] + Math.sin(d * .23 + 1) * .0011; eye[0] += (tx - eye[0]) * .05; eye[1] += (ty - eye[1]) * .05; dirty = true; }
     if (wave > -20) { wave += dt * .021; if (wave > 40) wave = -99; }
     let moving = sparks.length > 0 || wave > -20; for (let s = 0; s < N; s++) { const i = s * 4; if (flashes[s] > .004) { flashes[s] *= Math.exp(-dt / 260); moving = true; } goal[i + 1] = flashes[s]; for (let q = 0; q < 4; q++) { const d = goal[i + q] - sofar[i + q]; if (Math.abs(d) > .004) { sofar[i + q] += d * (q === 1 ? 1 : 1 - Math.exp(-dt / (q ? 90 : 130))); moving = true; } else sofar[i + q] = goal[i + q]; } if (goal[i + 3]) moving = true; }
-    if (dirty || moving) { gl ? draw(now) : flatly(); dirty = moving; } drawSparks(dt); drawLights(now);
+    busy = dirty || moving; if (busy) { gl ? draw(now) : flatly(); dirty = moving; } drawSparks(dt); drawLights(now);
   };
   const wake = () => { if (!tick && seen && !document.hidden) { before = performance.now(); tick = requestAnimationFrame(loop); } };
 

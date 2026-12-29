@@ -1,8 +1,11 @@
 package com.nitishjoshi.notificationsystem.controller;
 
+import com.nitishjoshi.notificationsystem.dto.NotificationView;
 import com.nitishjoshi.notificationsystem.model.AuditEntry;
 import com.nitishjoshi.notificationsystem.model.NotificationChannel;
 import com.nitishjoshi.notificationsystem.repository.AuditRepository;
+import com.nitishjoshi.notificationsystem.repository.DeliveryAttemptRepository;
+import com.nitishjoshi.notificationsystem.repository.NotificationRepository;
 import com.nitishjoshi.notificationsystem.service.ChannelSwitches;
 import com.nitishjoshi.notificationsystem.service.NotificationService;
 import org.springframework.http.ResponseEntity;
@@ -30,11 +33,23 @@ public class AdminController {
     private final NotificationService service;
     private final ChannelSwitches switches;
     private final AuditRepository audit;
+    private final NotificationRepository notifications;
+    private final DeliveryAttemptRepository attempts;
 
-    public AdminController(NotificationService service, ChannelSwitches switches, AuditRepository audit) {
+    public AdminController(NotificationService service, ChannelSwitches switches, AuditRepository audit,
+            NotificationRepository notifications, DeliveryAttemptRepository attempts) {
         this.service = service;
         this.switches = switches;
         this.audit = audit;
+        this.notifications = notifications;
+        this.attempts = attempts;
+    }
+
+    /** The public lookup leaves out what accounts have sent. Whoever runs the service has to be able to find those too. */
+    @GetMapping("/notifications/{id}")
+    public ResponseEntity<NotificationView> get(@PathVariable UUID id) {
+        return ResponseEntity.of(notifications.findById(id)
+                .map(n -> NotificationView.of(n, attempts.findByNotificationIdOrderById(id))));
     }
 
     @PostMapping("/notifications/{id}/requeue")

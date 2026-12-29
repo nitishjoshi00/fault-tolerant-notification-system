@@ -1,6 +1,6 @@
 """Looks at every picture of the flight and presses every button of the page, on a laptop and on a phone.
    It needs no service behind the page: python3 e2e/frames_test.py [http://localhost]"""
-import io, os, subprocess, sys, time
+import io, os, re, subprocess, sys, time
 import numpy as np
 from PIL import Image
 from playwright.sync_api import sync_playwright, expect
@@ -62,7 +62,7 @@ def cabin(page, name):
     page.wait_for_timeout(6000)
     page.screenshot(path=f'{here}/pictures/{name}-cabin-trying.png')
     finish(page, 'Gate.page.svc')
-    expect(page.locator('#back')).to_have_text('Send the 30 again')
+    expect(page.locator('#back')).to_have_text(re.compile(r'Send the \d\d again'))  # a few may have left before the switch
     n = page.evaluate('Gate.page.count()')
     assert n['PUSH'] == 90 and n['EMAIL'] == 60 and n['SMS'] + n['dead'] == 30, n
     page.screenshot(path=f'{here}/pictures/{name}-cabin-down.png')
@@ -96,6 +96,125 @@ def cabin(page, name):
     expect(known).to_have_text('180')
     page.screenshot(path=f'{here}/pictures/{name}-cabin-full.png')
     print(f'{name}: the cabin ok, 180 of 180 after every break')
+
+
+def boards(page, name):
+    """Pull the plug halfway: one side forgets, the other carries on."""
+    page.locator('.boards').scroll_into_view_if_needed()
+    page.wait_for_function('Gate.why.state.b >= 3', timeout=30000)
+    page.locator('#plug').click()
+    rows = lambda side: page.locator('.board').nth(side).locator('.flap-row')
+    for i in range(8):
+        expect(rows(0).nth(i)).to_have_attribute('data-s', '???', timeout=15000)
+    page.screenshot(path=f'{here}/pictures/{name}-boards.png')
+    for i in range(8):
+        expect(rows(1).nth(i)).to_have_attribute('data-s', 'TOLD', timeout=30000)
+    expect(page.locator('#plug')).to_have_text('Run it again')
+    print(f'{name}: the two boards ok')
+
+
+def route(page, name):
+    """Every stop of the map says what it does, and its code can be opened."""
+    page.locator('.route figure').scroll_into_view_if_needed()
+    stops = page.locator('[data-stop]')
+    assert stops.count() == 14
+    for i in range(14):
+        key = stops.nth(i).get_attribute('data-stop')
+        stops.nth(i).focus()
+        page.keyboard.press('Enter')
+        card = page.locator(f'[data-part={key}]')
+        expect(card).to_be_visible()
+        expect(page.locator('[data-part]:visible')).to_have_count(1)
+        card.locator('[data-code]').click()
+        expect(page.locator('#sheet')).to_be_visible()
+        assert page.locator('#sheet li').count() > 4 and page.locator('#sheet li p').count() > 0, key
+        page.keyboard.press('Escape')
+        expect(page.locator('#sheet')).to_be_hidden()
+    page.evaluate("Gate.map.pick('kafka')")
+    page.locator('#cutpart').click()
+    dark = lambda: page.evaluate("[...new Set([...document.querySelectorAll('.line.dark')].map(e => e.dataset.line))].sort()")
+    assert dark() == ['EMAIL', 'PUSH', 'SMS', 'cage', 'fan', 'relay', 'retry'], dark()
+    page.screenshot(path=f'{here}/pictures/{name}-route-off.png')
+    page.locator('#many').click()
+    assert dark() == [], 'a second broker takes over'
+    page.locator('#one').click()
+    page.locator('#ride').click()
+    for text in ('makes a key', 'both or neither', 'the row says SENT'):
+        expect(page.locator('#ride-says')).to_contain_text(text, timeout=30000)
+    expect(page.locator('#ride')).to_have_text('Send one through', timeout=10000)
+    print(f'{name}: the route map ok')
+
+
+def yours(page, name):
+    """A demo account: people have to say yes, made-up facts are marked, one wrong number hurts nobody else."""
+    page.locator('#yours').scroll_into_view_if_needed()
+    page.locator('#myname').fill('www.bad.example')
+    page.locator('#door button').click()
+    expect(page.locator('#door .says-so')).to_contain_text('30 letters')
+    page.locator('#myname').fill('Test Person')
+    page.locator('#door button').click()
+    page.locator('#three').click()
+    tag = lambda who: page.locator('.tag', has_text=who)
+    expect(page.locator('.tag')).to_have_count(3)
+    expect(tag('Dara')).to_have_attribute('data-a', 'YES')
+    expect(tag('Aoife').locator('.bubble')).to_contain_text('Test Person would like to send you messages')
+    for who in ('Aoife', 'Ravi'):
+        tag(who).get_by_role('button', name='Yes', exact=True).click()
+        expect(tag(who).locator('.stamp')).to_have_text('Said yes')
+    page.locator('#ghost').click()
+    expect(page.locator('.unsure mark')).to_have_text('18:00')
+    expect(page.locator('#gone')).to_be_disabled()
+    page.screenshot(path=f'{here}/pictures/{name}-yours-draft.png')
+    page.get_by_role('button', name='Take it out').click()
+    expect(page.locator('#mine')).to_have_value('Training is cancelled tonight.')
+    page.locator('#gone').click()
+    expect(page.locator('#sum')).to_contain_text("2 have it, 1 doesn't", timeout=40000)
+    expect(page.locator('.went li', has_text='Dara')).to_contain_text("doesn't exist")
+    expect(tag('Dara').locator('.stamp')).to_have_text('Gone', timeout=10000)
+    page.screenshot(path=f'{here}/pictures/{name}-yours-sent.png')
+    tag('Aoife').get_by_role('button', name='Press their stop link').click()
+    expect(tag('Aoife').locator('.stamp')).to_have_text('Said no')
+    expect(page.locator('#gone')).to_have_text('Send to Ravi')
+    page.locator('#who').fill('Aoife')
+    page.locator('#where').fill('aoife@example.com')
+    page.get_by_role('button', name='Ask them').click()
+    expect(page.locator('#crew > .says-so')).to_contain_text('They said no')
+    page.locator('#mine').fill('a' * 111)
+    expect(page.locator('.room')).to_contain_text('111 of 110')
+    if page.evaluate('!!Gate.mine.book.simulated'):
+        page.locator('#cutsms').click()
+        page.locator('#mine').fill('The gym is closed.')
+        page.locator('#gone').click()
+        expect(page.locator('.went .st')).to_contain_text('waiting', timeout=10000)
+        finish(page, 'Gate.mine.book.svc')
+        page.evaluate('Gate.mine.book.tick(50).then(Gate.mine.draw)')
+        expect(page.locator('#retry')).to_be_visible(timeout=10000)
+        page.locator('#cutsms').click()
+        page.locator('#retry').click()
+        expect(page.locator('#sum')).to_have_text('It arrived.', timeout=20000)
+    calls = page.evaluate("Gate.mine.book.calls.map(c => c.method + ' ' + c.path)")
+    assert 'POST /my/messages' in calls and 'POST /my/drafts' in calls, calls
+    print(f"{name}: the demo account ok, {'in the browser' if page.evaluate('!!Gate.mine.book.simulated') else 'on the real server'}")
+
+
+def walk(page, name):
+    """The nine stops of the guided walk, with the keys on a laptop."""
+    page.evaluate('scrollTo(0, 0)')
+    page.wait_for_timeout(500)
+    page.evaluate('Gate.tour.go(0)')
+    seen = set()
+    for i in range(9):
+        expect(page.locator('#tour b')).to_contain_text(f'{i + 1} of 9')
+        page.wait_for_timeout(2600)
+        seen.add(page.evaluate('Math.round(scrollY / 100)'))
+        page.screenshot(path=f'{here}/pictures/{name}-walk-{i + 1}.png')
+        if name == 'laptop':
+            page.keyboard.press('ArrowRight')
+        else:
+            page.locator('#tour [data-go="1"]').click()
+    expect(page.locator('#tour')).to_be_hidden()
+    assert len(seen) == 9, f'{name}: some stops of the walk are the same place: {seen}'
+    print(f'{name}: the guided walk ok')
 
 
 def devices(page, name):
@@ -163,11 +282,16 @@ with sync_playwright() as p:
         page.evaluate("scrollTo(0, document.querySelector('#cabin').offsetTop)")
         page.wait_for_function("document.querySelector('#stage').dataset.at === 'cabin'")
         cabin(page, name)
+        boards(page, name)
         devices(page, name)
+        route(page, name)
         hall(page, name)
+        yours(page, name)
+        walk(page, name)
         page.evaluate('scrollTo(0, 1e6)')
         page.wait_for_timeout(1500)
         page.screenshot(path=f'{here}/pictures/{name}-end.png')
+        page.screenshot(path=f'{here}/pictures/{name}-whole.jpg', full_page=True, type='jpeg', quality=60)
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), f'{name}: the page is wider than the screen'
         small = page.evaluate("[...document.querySelectorAll('button, a')].filter(e => e.offsetParent && e.getClientRects().length && (e.offsetHeight < 43) && !e.closest('p:not(.go), figcaption')).map(e => e.textContent.trim() + ' ' + e.offsetHeight)")
         assert not small, f'{name}: too small to tap: {small}'

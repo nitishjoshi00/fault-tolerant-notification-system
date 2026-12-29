@@ -9,6 +9,16 @@
     if (!r.ok) throw Object.assign(new Error((data && data.detail) || 'The service answered ' + r.status + '. Try again in a minute.'), { status: r.status }); return data;
   };
 
+  /** Asks the browser for permission. The address it gives back works for this browser only. */
+  const subscribe = async pushKey => {
+    if (!pushKey) throw new Error('Push is not set up on this server yet.');
+    if (!('serviceWorker' in navigator) || !('PushManager' in window)) throw new Error('This browser can\'t receive push. On an iPhone, add this page to the Home Screen first.');
+    if (await Notification.requestPermission() !== 'granted') throw new Error('You said no to notifications. You can change that in the browser\'s settings.');
+    const worker = await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready;
+    const raw = atob(pushKey.replace(/-/g, '+').replace(/_/g, '/')), key = Uint8Array.from(raw, c => c.charCodeAt(0));
+    return JSON.stringify(await worker.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }));
+  };
+
   class RealService {
     constructor(service) { this.service = service; this.messages = []; this.events = []; this.now = 0; this.tokens = {}; this.channels = Object.fromEntries(['EMAIL', 'SMS', 'PUSH'].map(c => [c, { up: true }])); this.busy = false; this.wait = 0; }
     drain() { const e = this.events; this.events = []; return e; }
@@ -17,15 +27,7 @@
     ready(channel, to) { return channel === 'PUSH' ? !!this.subscription : !this.service.codeNeeded || (this.tokens[channel] || {}).to === to.toLowerCase(); }
     askCode(channel, to) { return call('POST', 'verifications', { channel, recipient: to }); }
     async confirm(channel, to, code) { const { token } = await call('POST', 'verifications/confirm', { channel, recipient: to, code }); this.tokens[channel] = { to: to.toLowerCase(), token }; }
-    /** Asks the browser for permission. The address it gives back works for this browser only. */
-    async allowPush() {
-      if (!this.service.pushKey) throw new Error('Push is not set up on this server yet.');
-      if (!('serviceWorker' in navigator) || !('PushManager' in window)) throw new Error('This browser can\'t receive push. On an iPhone, add this page to the Home Screen first.');
-      if (await Notification.requestPermission() !== 'granted') throw new Error('You said no to notifications. You can change that in the browser\'s settings.');
-      const worker = await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready;
-      const raw = atob(this.service.pushKey.replace(/-/g, '+').replace(/_/g, '/')), key = Uint8Array.from(raw, c => c.charCodeAt(0));
-      this.subscription = JSON.stringify(await worker.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }));
-    }
+    async allowPush() { this.subscription = await subscribe(this.service.pushKey); }
 
     async send({ channel, to, text }) {
       const n = await call('POST', 'notifications', { channel, recipient: channel === 'PUSH' ? this.subscription : to, subject: 'Test: your gate changed', content: text + TEST[channel] }, { 'Idempotency-Key': crypto.randomUUID(), ...(this.tokens[channel] && { 'X-Recipient-Token': this.tokens[channel].token }) });
@@ -45,6 +47,6 @@
     }
   }
   /** Null when this page has no service behind it, for example in a preview. */
-  const findService = async () => { try { const s = await call('GET', 'service'); return s && s.real ? s : null; } catch { return null; } };
-  Object.assign(window.Gate = window.Gate || {}, { RealService, findService, call, TEST });
+  let found = null; const findService = () => found ??= call('GET', 'service').then(s => s && s.real ? s : null).catch(() => null);
+  Object.assign(window.Gate = window.Gate || {}, { RealService, findService, call, subscribe, TEST });
 })();
