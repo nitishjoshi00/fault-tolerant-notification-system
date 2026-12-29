@@ -25,7 +25,7 @@
     sheet.showModal(); $('.body').scrollTop = 0; $('.x').focus({ preventScroll: true });
   };
   const close = () => sheet.close();
-  sheet.addEventListener('click', e => { if (e.target === sheet) close(); }); $('.x').addEventListener('click', close); sheet.addEventListener('close', () => { if (from && from.isConnected) from.focus({ preventScroll: true }); });
+  sheet.addEventListener('click', e => { if (e.target === sheet) close(); }); $('.x').addEventListener('click', close); /* back to the button that opened it, unless the person has already moved on */ sheet.addEventListener('close', () => { if (from && from.isConnected && [document.body, null].includes(document.activeElement)) from.focus({ preventScroll: true }); });
   document.addEventListener('click', e => { const b = e.target.closest('[data-code]'); if (b) open(b.dataset.code, b); });
   window.Gate.code = { open, close, paint };
 })();
