@@ -201,7 +201,7 @@ def walk(page, name):
     """The nine stops of the guided walk, with the keys on a laptop."""
     page.evaluate('scrollTo(0, 0)')
     page.wait_for_timeout(500)
-    page.evaluate('Gate.tour.go(0)')
+    page.locator('#walk').click()
     seen = set()
     for i in range(9):
         expect(page.locator('#tour b')).to_contain_text(f'{i + 1} of 9')
