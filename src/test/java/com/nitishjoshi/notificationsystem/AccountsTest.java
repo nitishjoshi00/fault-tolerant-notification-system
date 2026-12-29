@@ -200,10 +200,12 @@ class AccountsTest extends RealStack {
         Person ravi = addWithYes(nitish, "Ravi", "SMS", "+353871110001");
         Person ghost = addWithYes(nitish, "Ghost", "EMAIL", "nobody@example.com");
 
-        String mailing = idOf(send(nitish, "Training is at 7", aoife, ravi, ghost).andExpect(status().isAccepted()));
-        awaitStatuses(mailing, NotificationStatus.SENT, NotificationStatus.SENT, NotificationStatus.DLQ);
+        ResultActions accepted = send(nitish, "Training is at 7", aoife, ravi, ghost).andExpect(status().isAccepted());
+        List<String> order = JsonPath.read(accepted.andReturn().getResponse().getContentAsString(), "$.lines[*].name");
+        awaitStatuses(idOf(accepted), NotificationStatus.SENT, NotificationStatus.SENT, NotificationStatus.DLQ);
 
         mockMvc.perform(get("/my/messages").cookie(nitish))
+                .andExpect(jsonPath("$[0].lines[*].name").value(order))
                 .andExpect(jsonPath("$[0].lines[?(@.name=='Ghost')].problem").value("This address doesn't exist"))
                 .andExpect(jsonPath("$[0].lines[?(@.name=='Ravi')].status").value("SENT"));
         mockMvc.perform(get("/my/receivers").cookie(nitish))
@@ -440,7 +442,7 @@ class AccountsTest extends RealStack {
     }
 
     private List<Notification> messagesOf(String mailing) {
-        return notifications.findByMailingIdIn(List.of(UUID.fromString(mailing)));
+        return notifications.findByMailingIdInOrderByCreatedAtAscIdAsc(List.of(UUID.fromString(mailing)));
     }
 
     private List<Notification> sentTo(String address) {

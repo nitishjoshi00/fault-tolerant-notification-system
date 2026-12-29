@@ -107,7 +107,7 @@ public class Mailings {
     }
 
     private List<MailingView> views(Account account, List<Mailing> some) {
-        Map<UUID, List<Notification>> messages = notifications.findByMailingIdIn(some.stream().map(Mailing::getId).toList())
+        Map<UUID, List<Notification>> messages = notifications.findByMailingIdInOrderByCreatedAtAscIdAsc(some.stream().map(Mailing::getId).toList())
                 .stream().collect(Collectors.groupingBy(Notification::getMailingId));
         List<UUID> people = messages.values().stream().flatMap(List::stream).map(Notification::getReceiverId).distinct().toList();
         Map<UUID, Receiver> byId = receivers.findByAccountIdAndIdIn(account.getId(), people).stream()

@@ -91,7 +91,8 @@ public interface NotificationRepository extends JpaRepository<Notification, UUID
             """)
     List<UUID> findDead(String channel, int max);
 
-    List<Notification> findByMailingIdIn(Collection<UUID> mailingIds);
+    /** Always in the same order. Without one PostgreSQL may answer differently after every update. */
+    List<Notification> findByMailingIdInOrderByCreatedAtAscIdAsc(Collection<UUID> mailingIds);
 
     /** What went wrong in one mailing and may still go out. Whoever said stop in the meantime is left alone. */
     @Query(nativeQuery = true, value = """

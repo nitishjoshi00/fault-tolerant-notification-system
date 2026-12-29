@@ -425,8 +425,8 @@ window.Gate.CODE = {
  "rescue": {
   "title": "Looking for the lost ones",
   "file": "src/main/java/com/nitishjoshi/notificationsystem/repository/NotificationRepository.java",
-  "from": 103,
-  "to": 115,
+  "from": 104,
+  "to": 116,
   "code": "/**\n * Unfinished, untouched for a while, and with no ticket waiting in the outbox. A long line at a slow provider\n * looks the same, which does no harm: the extra ticket finds the message already sent and is dropped.\n */\n@Query(nativeQuery = true, value = \"\"\"\n        select * from notifications n\n         where status in ('PENDING', 'PROCESSING', 'RETRYING')\n           and updated_at < now() - make_interval(mins => :minutes)\n           and not exists (select 1 from outbox o where o.notification_id = n.id and o.published_at is null)\n         order by updated_at limit :max\n           for update of n skip locked\n        \"\"\")\nList<Notification> lockStuck(int minutes, int max);",
   "notes": [
    [
