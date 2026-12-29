@@ -6,7 +6,7 @@ Sends email, SMS and push messages, and keeps every one of them when something b
 
 Java 25, Spring Boot 4.2, Kafka, PostgreSQL, Redis, Docker.
 
-There is a demo page that runs in your browser and sends nothing real. The service behind it is written and tested, and [docs/go-live.md](docs/go-live.md) lists what has to be bought before it can write to real people.
+**Try it: [gate-22.netlify.app](https://gate-22.netlify.app).** The demo runs in your browser and sends nothing real. The service behind it is written and tested, and [docs/go-live.md](docs/go-live.md) lists what has to be bought before it can write to real people.
 
 ![The page: 180 seats on a plane fill up as their messages arrive](docs/page.webp)
 

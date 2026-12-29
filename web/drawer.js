@@ -3,7 +3,7 @@
 (() => {
   const { CODE } = window.Gate, sheet = document.querySelector('#sheet'); if (!sheet || !sheet.showModal) return;
   const $ = s => sheet.querySelector(s), el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-  const REPO = 'https://github.com/nitishjoshi00/fault-tolerant-notification-system/blob/full-build/';
+  const REPO = 'https://github.com/nitishjoshi00/fault-tolerant-notification-system/blob/main/';
   const WORDS = /^(abstract|and|boolean|byte|case|catch|class|default|double|else|enum|exists|final|finally|for|from|if|implements|import|in|instanceof|int|interface|limit|local|long|new|not|null|or|order|private|public|record|return|select|set|static|string|super|switch|then|this|throw|throws|true|false|try|update|void|where|while|end|by|as|skip|locked)$/;
   const PART = /(\/\*\*?.*?\*\/|\/\*\*?.*$|^\s*\*.*$|\/\/.*$|--.*$)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|(@\w+)|(\b\d[\d_]*\b)|([A-Za-z_]\w*)/g;
   /** Just enough colour to read by: comments, strings, annotations, numbers and keywords. */
