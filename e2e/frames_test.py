@@ -1,6 +1,7 @@
 """Looks at every picture of the flight and presses every button of the page, on a laptop and on a phone.
    It needs no service behind the page: python3 e2e/frames_test.py [http://localhost]"""
 import io, os, re, subprocess, sys, time
+from urllib.parse import urlparse
 import numpy as np
 from PIL import Image
 from playwright.sync_api import sync_playwright, expect
@@ -302,7 +303,9 @@ with sync_playwright() as p:
         page = browser.new_context(viewport={'width': size[0], 'height': size[1]}, is_mobile=phone, has_touch=phone).new_page()
         errors = []
         page.on('pageerror', lambda e: errors.append(str(e)))
-        page.on('console', lambda m: errors.append(m.text) if m.type == 'error' and '/service' not in m.location.get('url', '') else None)
+        page.on('console', lambda m: errors.append(m.text + ' ' + m.location.get('url', '')) if m.type == 'error' and not re.search(r'/(service|my/|login)', m.location.get('url', '')) else None)
+        refused = []  # what the real server said no to
+        page.on('response', lambda r: refused.append(f'{r.status} {urlparse(r.url).path}') if r.status >= 400 and '/service' not in r.url else None)
         page.goto(url)
         page.evaluate("document.documentElement.style.scrollBehavior = 'auto'")
         flight(page, name)
@@ -324,6 +327,8 @@ with sync_playwright() as p:
         small = page.evaluate("[...document.querySelectorAll('button, a')].filter(e => e.offsetParent && e.getClientRects().length && (e.offsetHeight < 43) && !e.closest('p:not(.go), figcaption')).map(e => e.textContent.trim() + ' ' + e.offsetHeight)")
         assert not small, f'{name}: too small to tap: {small}'
         assert not errors, errors
+        # Not signed in yet, a web address as a name, and writing again to somebody who said no. The test does these on purpose.
+        assert refused in ([], ['401 /my/account', '400 /login/demo', '400 /my/receivers']), refused
     browser.close()
 if server:
     server.kill()
