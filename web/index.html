@@ -6,6 +6,10 @@
 <title>The gate just changed. A notification system by Nitish Joshi</title>
 <meta name="description" content="180 passengers have to hear that their gate moved. Send the messages, break the system, and see that nobody is forgotten. Built with Kafka, Spring Boot and PostgreSQL by Nitish Joshi.">
 <meta name="theme-color" content="#8fa3ad">
+<meta property="og:type" content="website"><meta property="og:url" content="https://gate-22.netlify.app/"><meta property="og:title" content="The gate just changed. 180 people don't know yet.">
+<meta property="og:description" content="A notification system that keeps every message when Kafka, a provider or the app dies. Break it yourself. Java, Spring Boot, Kafka, PostgreSQL.">
+<meta property="og:image" content="https://gate-22.netlify.app/img/share.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://gate-22.netlify.app/">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="preload" as="font" type="font/woff2" href="fonts/mona.woff2" crossorigin>
@@ -67,7 +71,7 @@
 
 <section id="devices">
   <div class="view"><div class="set">
-    <img src="img/desk.webp" loading="lazy" width="2400" height="1350" alt="A computer, a phone and a tablet on a wooden table by the window of the gate. The plane is outside.">
+    <img src="img/desk.webp" srcset="img/desk.webp 2400w, img/desk-x.webp 3600w" sizes="2000px" loading="lazy" width="2400" height="1350" alt="A computer, a phone and a tablet on a wooden table by the window of the gate. The plane is outside.">
     <div class="scr mail" data-c="EMAIL"><header><b>Inbox</b><span class="cnt">No new mail</span></header><div class="list"></div></div>
     <div class="scr text" data-c="SMS"><header><time></time><b>Gate desk</b></header><div class="list"></div></div>
     <div class="scr push" data-c="PUSH"><time></time><small></small><div class="list"></div></div>
@@ -186,7 +190,7 @@
  where id = :id
    and (status in ('PENDING', 'RETRYING')
         or (status = 'PROCESSING' and locked_until &lt; now()))</code></pre></figure>
-    <p class="made">Java 25, Spring Boot 4.2, Kafka, PostgreSQL, Redis, Resilience4j, Docker and GitHub Actions. 52 tests run against a real PostgreSQL and Redis.</p>
+    <p class="made">Java 25, Spring Boot 4.2, Kafka, PostgreSQL, Redis, Resilience4j, Docker and GitHub Actions. 78 tests run against a real PostgreSQL and Redis.</p>
     <p class="go"><a class="btn hot" href="https://github.com/nitishjoshi00/fault-tolerant-notification-system/tree/full-build">Read the code</a></p>
   </div>
 </section>

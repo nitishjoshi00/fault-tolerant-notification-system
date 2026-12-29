@@ -69,7 +69,7 @@
     send.disabled = !list.length || !text.trim() || unsure.length > 0; send.textContent = unsure.length ? 'Check the marked part first' : list.length ? `Send to ${list.length === 1 ? list[0].name : list.length + ' people'}` : 'Nobody has said yes yet';
     cut.hidden = !a.cut; if (a.cut) cut.textContent = `Switch the text company ${a.svc.channels.SMS.up ? 'off' : 'on'}`; results();
   };
-  let last = performance.now(); setInterval(() => { const now = performance.now(), dt = Math.min(1000, now - last); last = now; if (!a.me || !a.busy) return; a.tick(dt); draw(); }, 120);
+  let last = performance.now(); setInterval(() => { const now = performance.now(), dt = Math.min(1000, now - last); last = now; if (a.me && a.busy) a.tick(dt).then(draw); }, 120); // draw afterwards: the last answer of the server is the one that ends the waiting
 
   findService().then(async s => { if (!s || a.me) return; a = new RealAccounts(s); follow(a); $('#where-it-runs').textContent = 'This page has its real server behind it. A demo account uses all of it, and stops just before the companies that would really send.'; if (await a.resume()) welcome(); });
   window.Gate.mine = { draw, get book() { return a; }, picked };
