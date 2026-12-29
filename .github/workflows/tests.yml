@@ -66,9 +66,12 @@ jobs:
 
       - name: Use it in a browser
         run: |
-          pip install --quiet playwright==1.66.1
+          pip install --quiet playwright==1.66.1 pillow==13.0.0 numpy==2.5.3
           python3 -m playwright install --with-deps chromium > /dev/null
           python3 e2e/page_test.py http://localhost ci-admin-key
+
+      - name: Look at every picture and press every button
+        run: python3 e2e/frames_test.py http://localhost
 
       - name: Kill Kafka, then the app, with messages on the way
         run: python3 e2e/kill_test.py http://localhost

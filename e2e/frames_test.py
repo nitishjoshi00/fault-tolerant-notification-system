@@ -1,0 +1,178 @@
+"""Looks at every picture of the flight and presses every button of the page, on a laptop and on a phone.
+   It needs no service behind the page: python3 e2e/frames_test.py [http://localhost]"""
+import io, os, subprocess, sys, time
+import numpy as np
+from PIL import Image
+from playwright.sync_api import sync_playwright, expect
+
+here = os.path.dirname(os.path.abspath(__file__))
+url = sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:8123'
+server = None if len(sys.argv) > 1 else subprocess.Popen([sys.executable, '-m', 'http.server', '8123', '-d', here + '/../web'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+time.sleep(1)
+os.makedirs(here + '/pictures', exist_ok=True)
+LAST = 63
+
+
+def look(page, w=480):
+    im = Image.open(io.BytesIO(page.screenshot(type='jpeg', quality=80))).convert('RGB')
+    return im.resize((w, round(im.height * w / im.width)))
+
+
+def flight(page, name):
+    """All 64 pictures: each one has to load, show something, and sit close to the one before."""
+    page.wait_for_function("document.querySelector('#stage').classList.contains('full')", timeout=120000)
+    assert page.evaluate('Gate.cabin.debug().loaded') == LAST + 1, 'some pictures of the flight are missing'
+    page.evaluate("document.querySelector('.hello').style.display = document.querySelector('.shade').style.display = 'none'; document.querySelectorAll('.say').forEach(e => e.style.display = 'none')")
+    shots, jumps = [], []
+    for i in range(LAST + 1):
+        page.evaluate(f'Gate.cabin.jump({i} / {LAST})')
+        page.wait_for_function(f"(() => {{ const d = Gate.cabin.debug(); return {i} === 0 || {i} === {LAST} || d.cached.includes({i}); }})()", timeout=20000)
+        page.wait_for_timeout(60)
+        shots.append(look(page, 240))
+        now = np.asarray(shots[-1], dtype=float)
+        assert now.std() > 12, f'{name}: picture {i} is blank'
+        if i:
+            jumps.append(float(np.abs(now - before).mean()))
+        before = now
+    middle = sorted(jumps)[len(jumps) // 2]
+    worst = max(range(len(jumps)), key=jumps.__getitem__)
+    print(f'{name}: 64 pictures ok, the usual step between two is {middle:.1f}, the biggest {jumps[worst]:.1f} at {worst + 1}')
+    assert jumps[worst] < max(4.5 * middle, 22), f'{name}: the flight jumps at picture {worst + 1}'
+    w, h = shots[0].size
+    sheet = Image.new('RGB', (w * 8, h * 8))
+    for i, s in enumerate(shots):
+        sheet.paste(s, (i % 8 * w, i // 8 * h))
+    sheet.save(f'{here}/pictures/{name}-flight.jpg', quality=82)
+
+
+def finish(page, service):
+    """Winds the clock forward instead of waiting for every retry."""
+    page.evaluate(f'(() => {{ for (let i = 0; i < 2000 && !{service}.idle; i++) {service}.tick(100); }})()')
+    page.wait_for_timeout(400)
+
+
+def cabin(page, name):
+    news, known = page.locator('#news'), page.locator('#know')
+    page.locator('#tell').click()
+    expect(news).to_contain_text('All 180 are saved')
+    page.locator('#panel [data-do=SMS]').click()
+    expect(news).to_contain_text('four tries')
+    page.locator('#panel [data-do=TWICE]').click()
+    expect(news).to_contain_text('nobody gets a second message')
+    page.wait_for_timeout(6000)
+    page.screenshot(path=f'{here}/pictures/{name}-cabin-trying.png')
+    finish(page, 'Gate.page.svc')
+    expect(page.locator('#back')).to_have_text('Send the 30 again')
+    n = page.evaluate('Gate.page.count()')
+    assert n['PUSH'] == 90 and n['EMAIL'] == 60 and n['SMS'] + n['dead'] == 30, n
+    page.screenshot(path=f'{here}/pictures/{name}-cabin-down.png')
+    dead = page.evaluate('Gate.page.people.findIndex(p => p.m.status === "DLQ")')
+    x, y = page.evaluate(f'Gate.cabin.spot({dead})')
+    page.mouse.click(x, y)
+    expect(page.locator('#ticket')).to_be_visible()
+    expect(page.locator('#ticket .who')).to_contain_text("didn't get")
+    expect(page.locator('#ticket li')).to_have_count(5)
+    page.locator('#ticket .x').click()
+    page.locator('#panel [data-do=SMS]').click()
+    page.locator('#back').click()
+    finish(page, 'Gate.page.svc')
+    expect(known).to_have_text('180')
+    page.locator('#panel [data-do=WRONG]').click()
+    expect(news).to_contain_text("doesn't exist")
+    finish(page, 'Gate.page.svc')
+    expect(known).to_have_text('179')
+    page.locator('#tell').click()
+    page.locator('#panel [data-do=KAFKA]').click()
+    expect(news).to_contain_text('Kafka is off')
+    page.wait_for_timeout(2500)
+    stuck = page.evaluate('Gate.page.count().all')
+    page.wait_for_timeout(2000)
+    assert page.evaluate('Gate.page.count().all') == stuck, 'messages went out without Kafka'
+    page.locator('#panel [data-do=KAFKA]').click()
+    page.wait_for_timeout(1500)
+    page.locator('#panel [data-do=SERVER]').click()
+    expect(news).to_contain_text('The server died')
+    finish(page, 'Gate.page.svc')
+    expect(known).to_have_text('180')
+    page.screenshot(path=f'{here}/pictures/{name}-cabin-full.png')
+    print(f'{name}: the cabin ok, 180 of 180 after every break')
+
+
+def devices(page, name):
+    page.evaluate("scrollTo(0, document.querySelector('#devices').offsetTop)")
+    now, send = page.locator('#now'), page.locator('#send')
+    page.locator('#to').fill('nonsense')
+    send.click()
+    expect(now).to_contain_text("doesn't look like an email address")
+    page.locator('#to').fill('sam@example.com')
+    for tab, c in (('Computer', 'EMAIL'), ('Phone', 'SMS'), ('Tablet', 'PUSH')):
+        page.get_by_role('button', name=tab, exact=True).click()
+        page.locator('#words').fill(f'Test for the {tab}')
+        send.click()
+        expect(page.locator(f'.scr[data-c={c}] .msg')).to_contain_text(f'Test for the {tab}')
+        expect(now).to_contain_text('Arrived after')
+        page.wait_for_timeout(900)
+        page.screenshot(path=f'{here}/pictures/{name}-device-{c}.png')
+    page.locator('#cut').click()
+    send.click()
+    expect(now).to_contain_text('Try 2 of 4')
+    expect(now).to_contain_text('kept safe', timeout=40000)
+    page.locator('#cut').click()
+    expect(now).to_contain_text('Arrived after', timeout=20000)
+    page.locator('#all').click()
+    expect(page.locator('.scr .msg')).to_have_count(7, timeout=15000)
+    print(f'{name}: the three devices ok')
+
+
+def hall(page, name):
+    top, vh = page.evaluate("[document.querySelector('#floor').offsetTop, innerHeight]")
+    for i in range(9):
+        page.evaluate(f'scrollTo(0, {top} + {vh} * {i * .9 + .3})')
+        page.wait_for_function(f'Gate.hall.step === {i}')
+        expect(page.locator('.steps-text article.on')).to_have_count(1)
+        page.wait_for_timeout(3500)
+        page.screenshot(path=f'{here}/pictures/{name}-hall-{i}.png')
+    line = page.locator('#floor-line')
+    page.locator('#panel2 [data-do=EMAIL]').click()
+    page.locator('#twenty').click()
+    page.wait_for_timeout(4000)
+    page.screenshot(path=f'{here}/pictures/{name}-hall-failing.png')
+    finish(page, 'Gate.hall.svc')
+    expect(page.locator('#cage')).to_be_visible()
+    page.locator('#panel2 [data-do=EMAIL]').click()
+    page.locator('#cage').click()
+    expect(line).to_contain_text('go round again')
+    for k in ('KAFKA', 'KAFKA', 'SMS', 'SMS', 'PUSH', 'PUSH', 'SERVER'):
+        page.locator(f'#panel2 [data-do={k}]').click()
+        page.wait_for_timeout(300)
+    finish(page, 'Gate.hall.svc')
+    assert page.evaluate("Gate.hall.svc.messages.every(m => m.status === 'SENT' || m.status === 'DLQ')")
+    print(f'{name}: the hall ok')
+
+
+with sync_playwright() as p:
+    browser = p.chromium.launch(args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
+    for name, size, phone in (('laptop', (1280, 800), False), ('phone', (390, 844), True)):
+        page = browser.new_context(viewport={'width': size[0], 'height': size[1]}, is_mobile=phone, has_touch=phone).new_page()
+        errors = []
+        page.on('pageerror', lambda e: errors.append(str(e)))
+        page.on('console', lambda m: errors.append(m.text) if m.type == 'error' and '/service' not in m.location.get('url', '') else None)
+        page.goto(url)
+        page.evaluate("document.documentElement.style.scrollBehavior = 'auto'")
+        flight(page, name)
+        page.evaluate("scrollTo(0, document.querySelector('#cabin').offsetTop)")
+        page.wait_for_function("document.querySelector('#stage').dataset.at === 'cabin'")
+        cabin(page, name)
+        devices(page, name)
+        hall(page, name)
+        page.evaluate('scrollTo(0, 1e6)')
+        page.wait_for_timeout(1500)
+        page.screenshot(path=f'{here}/pictures/{name}-end.png')
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), f'{name}: the page is wider than the screen'
+        small = page.evaluate("[...document.querySelectorAll('button, a')].filter(e => e.offsetParent && e.getClientRects().length && (e.offsetHeight < 43) && !e.closest('p:not(.go), figcaption')).map(e => e.textContent.trim() + ' ' + e.offsetHeight)")
+        assert not small, f'{name}: too small to tap: {small}'
+        assert not errors, errors
+    browser.close()
+if server:
+    server.kill()
+print('ALL GOOD')
