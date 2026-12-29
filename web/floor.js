@@ -70,7 +70,7 @@
   /* ---------- drawing ---------- */
   const path = (c, pts) => { c.beginPath(); pts.forEach((p, i) => { const q = at(...p); i ? c.lineTo(...q) : c.moveTo(...q); }); c.closePath(); };
   const tray = (t, name, a) => {
-    const im = art[name]; if (!im || a < .02) return; const [x, y] = at(t.x, t.y, t.z), k = cam.s * P.ppm / P.tray.ppm, w = im.naturalWidth * k, h = im.naturalHeight * k; if (x < -w || x > W + w || y < -h || y > H + h) return;
+    const im = art[name]; if (!im || a < .02) return; const [x, y] = at(t.x, t.y, t.z), k = cam.s * P.ppm / P.tray.ppm, w = im.width * k, h = im.height * k; if (x < -w || x > W + w || y < -h || y > H + h) return;
     ink.globalAlpha = a * .5; ink.fillStyle = '#05090b'; path(ink, [[t.x - .5, t.y - .47, t.z], [t.x + .66, t.y - .47, t.z], [t.x + .66, t.y + .3, t.z], [t.x - .5, t.y + .3, t.z]]); ink.fill();
     ink.globalAlpha = a; ink.drawImage(im, x - P.tray.c[0] * k, y - P.tray.c[1] * k, w, h);
     if (cam.s * P.ppm > 19) { const o = at(t.x, t.y, t.z + .19), sx = cam.s * IW, sy = cam.s * IH; ink.save(); ink.transform(P.x[0] * sx, P.x[1] * sy, -P.y[0] * sx, -P.y[1] * sy, ...o); ink.fillStyle = name === 'DLQ' ? '#fff' : '#12242b'; ink.font = '790 .36px Mona,sans-serif'; ink.textAlign = 'center'; ink.textBaseline = 'middle'; ink.fillText(t.label || t.m.seat || '', 0, .02); ink.restore(); }
@@ -98,7 +98,7 @@
     if (dark > .02) for (const c of CHANNELS) { ink.globalAlpha = dark * .82; ink.fillStyle = '#0b1215'; path(ink, [[12.2, LANE[c] - .66, .86], [33.6, LANE[c] - .66, .86], [33.6, LANE[c] - .5, .80], [12.2, LANE[c] - .5, .80]]); ink.fill(); path(ink, [[12.2, LANE[c] - .67, .74], [33.6, LANE[c] - .67, .74], [33.6, LANE[c] - .67, .92], [12.2, LANE[c] - .67, .92]]); ink.fill(); path(ink, [[12.2, LANE[c] + .5, .82], [33.6, LANE[c] + .5, .82], [33.6, LANE[c] + .68, .90], [12.2, LANE[c] + .68, .90]]); ink.fill(); ink.globalAlpha = 1; }
     const all = [...items.values()].map(t => [t, t.m.at === 'dlq' || t.m.never ? 'DLQ' : t.m.channel, t.a]).concat(ghosts.map(g => [g, g.m.channel, g.a])); all.sort((a, b) => (b[0].y * .72 - b[0].x * .34 - b[0].z * .6) - (a[0].y * .72 - a[0].x * .34 - a[0].z * .6)); for (const q of all) tray(...q);
     for (const g of ghosts) if (g.said) { ink.globalAlpha = g.a; tag(g.x, g.y, g.z + 2.0, 'already taken'); ink.globalAlpha = 1; }
-    ink.globalAlpha = Math.min(1, lamps); if (front) for (const [x0, y0, x1, y1] of P.front || [[0, 0, 1, 1]]) { const x = cam.x + x0 * IW * cam.s, y = cam.y + y0 * IH * cam.s, w = (x1 - x0) * IW * cam.s, h = (y1 - y0) * IH * cam.s; if (x > W || y > H || x + w < 0 || y + h < 0) continue; const fw = front.naturalWidth, fh = front.naturalHeight; ink.drawImage(front, x0 * fw, y0 * fh, (x1 - x0) * fw, (y1 - y0) * fh, x, y, w, h); } ink.globalAlpha = 1;
+    ink.globalAlpha = Math.min(1, lamps); if (front) for (const { im, cut, w: fw, h: fh } of front) { const x = cam.x + cut[0] / fw * IW * cam.s, y = cam.y + cut[1] / fh * IH * cam.s, w = cut[2] / fw * IW * cam.s, h = cut[3] / fh * IH * cam.s; if (x > W || y > H || x + w < 0 || y + h < 0) continue; ink.drawImage(im, x, y, w, h); } ink.globalAlpha = 1;
     if (more.box > 0) tag(-2.2, 0, 2.9, '+' + more.box); for (const c of CHANNELS) if (more[c] > 0) tag(12.2, LANE[c], 1.9, '+' + more[c]); if (more.cage > 0) tag(39, -9, 3.1, more.caged + ' in the cage', true);
     // lamps
     const blink = .55 + .45 * Math.sin(now / 160);
@@ -123,15 +123,22 @@
 
   let rest = 0, before = 0;
   const loop = now => {
-    if (!seen || document.hidden) { tick = 0; return; } tick = requestAnimationFrame(loop); const gap = now - before, dt = Math.min(60, gap); before = now; if (!P || !W) return; if (pace.took(gap)) size();
+    if (!seen || document.hidden) { tick = 0; return; } tick = requestAnimationFrame(loop); const gap = now - before, dt = Math.min(60, gap); before = now; if (!P || !W) return; if (pace.took(gap, X.moving())) size();
     traffic(dt); svc.tick(dt); window.Gate.hall.events = svc.drain(); window.Gate.hall.changed(); const more = move(dt); copies(dt); look(now); if (!cam) cam = { ...camTo }; const f = calm ? 1 : 1 - Math.exp(-dt / 380); for (const k of ['s', 'x', 'y']) cam[k] += (camTo[k] - cam[k]) * f; draw(now, dt, more);
   };
   const wake = () => { if (!tick && seen && !document.hidden) { before = performance.now(); tick = requestAnimationFrame(loop); } };
-  const size = () => { W = hall.clientWidth; H = hall.clientHeight; dpr = Math.min(devicePixelRatio || 1, 2.5); if (W * dpr > 3200) dpr = 3200 / W; dpr = Math.max(Math.min(1, dpr), dpr * pace.scale); for (const c of [trays, room]) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); } shown = ''; if (P && !(cam && tick)) { look(0); cam = { ...camTo }; } };
-  const load = async () => { const get = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; }); P = await (await fetch('img/hall.json?2')).json(); size(); const x = P.large && (W < 760 || W * dpr > 1800) ? '-x' : ''; for (const k of [...CHANNELS, 'DLQ']) art[k] = await get(`img/tray-${k}.webp?2`); front = await get(`img/hall-front${x}.webp?2`);
-    if (gl) { const pic = await X.unpack(await X.file(`img/hall${x}.webp?2`), gl.getParameter(gl.MAX_TEXTURE_SIZE)); if (!shader) setup(); picture = await X.bigTexture(gl, pic, true); shown = ''; hall.classList.add('live'); } };
+  const size = () => { W = hall.clientWidth; H = hall.clientHeight; dpr = Math.min(devicePixelRatio || 1, 2.5); if (W * dpr > 3200) dpr = 3200 / W; dpr = pace.ratio(dpr); for (const c of [trays, room]) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); } shown = ''; if (P && !(cam && tick)) { look(0); cam = { ...camTo }; } };
+  /** What stands in front of the trays: six small pieces of a very big picture. Each is unpacked and cut in the background, and the big one is never kept. */
+  const pieces = async src => {
+    const [w, h] = [IW * (src.includes('-x') ? 1.5 : 1), IH * (src.includes('-x') ? 1.5 : 1)], blob = await X.file(src), list = [];
+    try { for (const [x0, y0, x1, y1] of P.front) { const cut = [Math.round(x0 * w), Math.round(y0 * h), Math.round((x1 - x0) * w), Math.round((y1 - y0) * h)]; list.push({ cut, w, h, im: await createImageBitmap(blob, ...cut) }); } return list; } catch { const im = await X.picture(src); return [{ cut: [0, 0, im.width, im.height], w: im.width, h: im.height, im }]; }
+  };
+  const load = async () => { P = await (await fetch('img/hall.json?2')).json(); size(); const x = P.large && (W < 760 || W * dpr > 1800) ? '-x' : ''; for (const k of [...CHANNELS, 'DLQ']) art[k] = await X.picture(`img/tray-${k}.webp?2`); front = await pieces(`img/hall-front${x}.webp?2`);
+    if (gl) { const pic = await X.unpack(await X.file(`img/hall${x}.webp?2`), gl.getParameter(gl.MAX_TEXTURE_SIZE)); if (!shader) setup(); await shader.ready; const big = await X.bigTexture(gl, pic, true); await rehearse(big); picture = big; shown = ''; hall.classList.add('live'); } };
+  /** The first drawing of all takes long, because the graphics card gets everything at once. So that happens before the visitor is here, and nobody sees it. */
+  const rehearse = async big => { for (const { im } of front) { await X.quiet(); if (seen) break; ink.drawImage(im, 0, 0, 1, 1); await new Promise(ok => setTimeout(ok, 40)); } await X.quiet(); if (seen || !W || !cam) return; picture = big; draw(performance.now(), 0, spot()[1]); born = 0; };
   let front = null; room.addEventListener('webglcontextlost', e => { e.preventDefault(); picture = shader = null; hall.classList.remove('live'); }); room.addEventListener('webglcontextrestored', () => { load().catch(() => {}); });
-  let loaded = false; new IntersectionObserver(([e]) => { if (e.isIntersecting && !loaded) { loaded = true; load().catch(x => console.warn('The hall did not load.', x)); } }, { rootMargin: '120%' }).observe(root);
+  let loaded = false; new IntersectionObserver(([e]) => { if (e.isIntersecting && !loaded) { loaded = true; load().catch(x => console.warn('The hall did not load.', x)); } }, { rootMargin: '250%' }).observe(root);
   new IntersectionObserver(([e]) => { seen = e.isIntersecting; wake(); }).observe(root); document.addEventListener('visibilitychange', wake); new ResizeObserver(size).observe(hall);
   // on a phone the visitor can push the hall sideways
   hall.style.touchAction = 'pan-y'; hall.addEventListener('pointerdown', e => { if (step === 8 && cam) { drag = [e.clientX, cam.x]; } }); addEventListener('pointermove', e => { if (!drag) return; held = performance.now() + 6000; camTo = { ...cam, x: clamp(drag[1] + e.clientX - drag[0], W - IW * cam.s, 0) }; cam.x = camTo.x; }); for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => { drag = null; });

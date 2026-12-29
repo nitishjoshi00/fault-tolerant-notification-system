@@ -27,7 +27,7 @@ def flight(page, name):
     shots, jumps = [], []
     for i in range(LAST + 1):
         page.evaluate(f'Gate.cabin.jump({i} / {LAST})')
-        page.wait_for_function(f"(() => {{ const d = Gate.cabin.debug(); return {i} === 0 || {i} === {LAST} || d.cached.includes({i}); }})()", timeout=20000)
+        page.wait_for_function(f"(() => {{ const d = Gate.cabin.debug(); return {i} === 0 || {i} === {LAST} || d.cached.includes({i}) && d.clear === 1; }})()", timeout=20000)
         page.wait_for_timeout(60)
         shots.append(look(page, 240))
         now = np.asarray(shots[-1], dtype=float)
@@ -45,6 +45,37 @@ def flight(page, name):
         sheet.paste(s, (i % 8 * w, i // 8 * h))
     sheet.save(f'{here}/pictures/{name}-flight.jpg', quality=82)
     page.evaluate("document.querySelectorAll('.hello, .shade, .say').forEach(e => e.style.display = '')")  # everything back, or the next tests see another page than a visitor
+
+
+
+GLIDE = """async () => {
+    const flight = document.querySelector('#top').offsetHeight - innerHeight * 2.25, t0 = performance.now(), moves = []; let k = 0, last = null;
+    while (k < 1) {
+        await new Promise(ok => requestAnimationFrame(ok));
+        k = Math.min(1, (performance.now() - t0) / 5000);
+        scrollTo(0, flight * (.2 + .12 * k));
+        const { at } = Gate.cabin.debug();
+        if (last !== null && k > .1) moves.push(Math.abs(at - last));
+        last = at;
+    }
+    return moves;
+}"""
+
+
+def glide(page, name):
+    """A slow scroll: the camera moves with the visitor. It used to stop at each of the 64 pictures, which felt as if the page got stuck."""
+    page.evaluate('scrollTo(0, 200)')
+    page.wait_for_timeout(200)
+    page.evaluate('scrollTo(0, 0)')
+    page.wait_for_function('Gate.cabin.debug().at === 0')
+    page.wait_for_function('Gate.cabin.debug().reel', timeout=60000)  # the small copies of all 64 pictures
+    moves = page.evaluate(GLIDE)
+    stopped = sum(m < .002 for m in moves) / len(moves)
+    print(f'{name}: the camera stood still in {stopped:.0%} of {len(moves)} frames of a slow scroll')
+    assert stopped < .1, f'{name}: the flight stops at every picture'
+    page.wait_for_timeout(1200)
+    at = page.evaluate('Gate.cabin.debug().at')
+    assert at == round(at), f'{name}: at rest the camera stands between two pictures: {at}'
 
 
 COVERED = """() => [...document.querySelectorAll('button, a, input, select, textarea, summary, [role=button]')].filter(b => {
@@ -309,6 +340,7 @@ with sync_playwright() as p:
         page.goto(url)
         page.evaluate("document.documentElement.style.scrollBehavior = 'auto'")
         flight(page, name)
+        glide(page, name)
         uncovered(page, name)
         page.evaluate("scrollTo(0, document.querySelector('#cabin').offsetTop)")
         page.wait_for_function("document.querySelector('#stage').dataset.at === 'cabin'")
