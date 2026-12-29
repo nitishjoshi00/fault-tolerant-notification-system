@@ -73,9 +73,7 @@ def glide(page, name):
     stopped = sum(m < .002 for m in moves) / len(moves)
     print(f'{name}: the camera stood still in {stopped:.0%} of {len(moves)} frames of a slow scroll')
     assert stopped < .1, f'{name}: the flight stops at every picture'
-    page.wait_for_timeout(1200)
-    at = page.evaluate('Gate.cabin.debug().at')
-    assert at == round(at), f'{name}: at rest the camera stands between two pictures: {at}'
+    page.wait_for_function('Number.isInteger(Gate.cabin.debug().at)', timeout=15000)  # it comes to rest on a whole picture, the sharpest place
 
 
 COVERED = """() => [...document.querySelectorAll('button, a, input, select, textarea, summary, [role=button]')].filter(b => {

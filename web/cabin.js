@@ -170,9 +170,10 @@
   };
   let before = 0, busy = false, blank = false; // the camera follows the visitor all the time, and comes to rest on a whole picture, because those are the sharpest
   const loop = now => {
-    if (!seen || document.hidden) { tick = 0; return; } tick = requestAnimationFrame(loop); const gap = now - before, dt = Math.min(60, gap); before = now; const follows = now - followed < 140, p = still ? (want > LAST / 2 ? LAST : 0) : follows ? want : clamp(Math.round(want + way * .2), 0, LAST), far = Math.abs(p - at); if (pace.took(busy ? gap : 16, X.moving() || far > .02)) size();
-    const calmTo = far > .02 ? 0 : 1; calmly += (calmTo - calmly) * (1 - Math.exp(-dt / 110)); if (Math.abs(calmTo - calmly) < .02) calmly = calmTo; else dirty = true;
-    if (at !== p) { at += (p - at) * (still ? 1 : 1 - Math.exp(-dt / (follows || far > 1 ? 95 : 170))); if (Math.abs(p - at) < .01) at = p; place(); dirty = true; G.cabin.moved && G.cabin.moved(toScroll(at)); }
+    if (!seen || document.hidden) { tick = 0; return; } tick = requestAnimationFrame(loop); const gap = now - before, dt = Math.min(60, gap), passed = Math.min(200, gap); before = now; // passed: the camera keeps up with the visitor on a slow machine too
+    const follows = now - followed < 140, p = still ? (want > LAST / 2 ? LAST : 0) : follows ? want : clamp(Math.round(want + way * .2), 0, LAST), far = Math.abs(p - at); if (pace.took(busy ? gap : 16, X.moving() || far > .02)) size();
+    const calmTo = far > .02 ? 0 : 1; calmly += (calmTo - calmly) * (1 - Math.exp(-passed / 110)); if (Math.abs(calmTo - calmly) < .02) calmly = calmTo; else dirty = true;
+    if (at !== p) { at += (p - at) * (still ? 1 : 1 - Math.exp(-passed / (follows || far > 1 ? 95 : 170))); if (Math.abs(p - at) < .01) at = p; place(); dirty = true; G.cabin.moved && G.cabin.moved(toScroll(at)); }
     if (at < 1 && !still) { eyeWant[2] = (eyeWant[2] || 0) + dt; const d = eyeWant[2] / 1000, tx = eyeWant[0] + Math.sin(d * .33) * .0022, ty = eyeWant[1] + Math.sin(d * .23 + 1) * .0011; const k = 1 - Math.exp(-dt / 325); eye[0] += (tx - eye[0]) * k; eye[1] += (ty - eye[1]) * k; dirty = true; }
     if (wave > -20) { wave += dt * .021; if (wave > 40) wave = -99; }
     let moving = sparks.length > 0 || wave > -20; for (let s = 0; s < N; s++) { const i = s * 4; if (flashes[s] > .004) { flashes[s] *= Math.exp(-dt / 260); moving = true; } goal[i + 1] = flashes[s]; for (let q = 0; q < 4; q++) { const d = goal[i + q] - sofar[i + q]; if (Math.abs(d) > .004) { sofar[i + q] += d * (q === 1 ? 1 : 1 - Math.exp(-dt / (q ? 90 : 130))); moving = true; } else sofar[i + q] = goal[i + q]; } if (goal[i + 3]) moving = true; }
