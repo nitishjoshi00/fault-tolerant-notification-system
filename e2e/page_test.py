@@ -2,7 +2,7 @@
    Only the last step is simulated, so no email or text leaves the machine.
    python3 e2e/page_test.py http://localhost <admin key>"""
 import subprocess, sys, os
-from playwright.sync_api import sync_playwright, expect
+from playwright.sync_api import Error, sync_playwright, expect
 
 url, key = sys.argv[1], sys.argv[2]
 os.makedirs('e2e/pictures', exist_ok=True)
@@ -13,6 +13,18 @@ def code_for(email):
     sql = f"select substring(content from 14 for 6) from notifications where recipient='{email}' and content like 'Your code%' order by created_at desc limit 1"
     out = subprocess.run(['docker', 'compose', '-f', 'deploy/docker-compose.yml', 'exec', '-T', 'postgres', 'psql', '-U', 'notifications', '-d', 'notificationdb', '-tAc', sql], capture_output=True, text=True, check=True)
     return out.stdout.strip()
+
+
+def picture(page, name, **how):
+    """For people to look at. Chrome sometimes can't take one on a busy machine, so it gets a second try. No check depends on it."""
+    path = f'e2e/pictures/{name}.png'
+    try:
+        page.screenshot(path=path, **how)
+    except Error as e:
+        if 'Unable to capture screenshot' not in str(e):
+            raise
+        page.wait_for_timeout(1000)
+        page.screenshot(path=path, **how)
 
 
 with sync_playwright() as p:
@@ -35,7 +47,7 @@ with sync_playwright() as p:
         page.locator('#code').fill('000000')
         page.get_by_role('button', name='Confirm').click()
         expect(now).to_have_text("That's not the code we sent.")
-        page.screenshot(path=f'e2e/pictures/{name}-1-code.png')
+        picture(page, f'{name}-1-code')
         page.locator('#code').fill(code_for(address))
         page.get_by_role('button', name='Confirm').click()
         expect(now).to_have_text('Confirmed. Now send yourself a message.')
@@ -45,7 +57,7 @@ with sync_playwright() as p:
         expect(now).to_contain_text('Done after', timeout=15000)
         inbox = page.locator('.scr[data-c=EMAIL] .msg')
         expect(inbox).to_contain_text(f'Hello from the {name}')
-        page.screenshot(path=f'e2e/pictures/{name}-2-arrived.png')
+        picture(page, f'{name}-2-arrived')
 
         # the dashboard switches email off, and a message ends up on the DLQ
         desk = browser.new_context(viewport={'width': size[0], 'height': size[1]}).new_page()
@@ -61,11 +73,11 @@ with sync_playwright() as p:
         expect(desk.locator('#says')).to_have_text('Email is off.')
         send.click()
         expect(now).to_contain_text('No answer. Try 2 of 4', timeout=15000)
-        page.screenshot(path=f'e2e/pictures/{name}-3-retry.png')
+        picture(page, f'{name}-3-retry')
         expect(now).to_contain_text('kept safe, not lost', timeout=40000)
         desk.locator('#new button').first.click()
         expect(desk.locator('#tries li')).to_have_count(5)
-        desk.screenshot(path=f'e2e/pictures/{name}-4-dashboard.png', full_page=True)
+        picture(desk, f'{name}-4-dashboard', full_page=True)
 
         # and back on
         email.get_by_role('button', name='switch on').click()
@@ -89,7 +101,7 @@ with sync_playwright() as p:
         guest.goto(url + '/i#' + secret)
         expect(guest.locator('#ask')).to_have_text('Nitish would like to send you messages.')
         expect(guest.locator('#more')).to_contain_text('p***@example.com')
-        guest.screenshot(path=f'e2e/pictures/{name}-5-invitation.png')
+        picture(guest, f'{name}-5-invitation')
         guest.get_by_role('button', name='Yes').click()
         expect(guest.locator('#ask')).to_have_text('Nitish can send you messages.')
         page.reload()  # still logged in, and the answer is there
