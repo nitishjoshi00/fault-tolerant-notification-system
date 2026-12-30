@@ -18,7 +18,7 @@
   /* ---------- shaders ---------- */
   const VERT = 'attribute vec2 p;varying vec2 v;uniform vec4 fit;void main(){v=(p*.5+.5)*fit.xy+fit.zw;v.y=1.-v.y;gl_Position=vec4(p,0.,1.);}';
   /* a and b: two pictures of the flight; reel: all of them, small, for as long as a sharp one is missing; flow: where each part of a goes on its way to b */
-  const FILM = `precision highp float;varying vec2 v;uniform sampler2D a,b,z,reel,flow;uniform vec4 inA,inB,inFlow,span;uniform vec2 eye,px,edge,edgeFlow;uniform float part,mixed,deep,sharp,gotA,gotB,flows;${X.SHARP}
+  const FILM = `precision highp float;varying vec2 v;uniform sampler2D a,b,z,reel,flow;uniform vec4 inA,inB,inFlow,span;uniform vec2 eye,px,edge,edgeFlow;uniform float part,mixed,deep,sharp,gotA,gotB,flows,night;${X.SHARP}${X.DUSK}
   vec3 small(vec2 u,vec4 c){return texture2D(reel,c.xy+clamp(u,edge,1.-edge)*c.zw).rgb;}
   vec2 way(vec2 u){return span.xy+texture2D(flow,inFlow.xy+clamp(u,edgeFlow,1.-edgeFlow)*inFlow.zw).rg*span.zw;}
   float inside(vec2 u,vec2 moved){vec2 d=min(u,1.-u);return .001+smoothstep(-.003,max(.004,1.5*max(abs(moved.x),abs(moved.y))),min(d.x,d.y));} // where one of the two has nothing to show, the other one takes over softly
@@ -27,9 +27,9 @@
     if(deep>0.){float d=0.;vec2 s=vec2(0.);for(int i=0;i<4;i++){d=texture2D(z,u+s).r;s=eye*(d-.28);}u+=s*deep;}
     vec3 c=vec3(0.),d=vec3(0.);if(gotA<1.)c=small(u,inA);if(gotA>0.)c=mix(c,crisp(a,u,px,sharp),gotA);
     if(k>0.){if(gotB<1.)d=small(t,inB);if(gotB>0.)d=mix(d,crisp(b,t,px,sharp),gotB);c=mix(c,d,k);}
-    c=mix(c,vec3(.10,.14,.165),smoothstep(.992,1.03,v.y));gl_FragColor=vec4(c,1.);}`;
+    if(night>0.)c=mix(c,dusk(c,gotA>0.?texture2D(a,u,5.).rgb:c),night);c=mix(c,vec3(.10,.14,.165)*(1.-night*.6),smoothstep(.992,1.03,v.y));gl_FragColor=vec4(c,1.);}`;
   /* seat: r = knows, g = light, b = lost, a = trying again. cab: where the cabin sits in the picture. */
-  const CABIN = `precision highp float;varying vec2 v;uniform sampler2D a,b,seat;uniform vec4 cab;uniform vec2 dir;uniform float time,dim,pick,wave,sharp;uniform vec2 pickAt,px;${X.SHARP}
+  const CABIN = `precision highp float;varying vec2 v;uniform sampler2D a,b,seat;uniform vec4 cab;uniform vec2 dir;uniform float time,dim,pick,wave,sharp,night;uniform vec2 pickAt,px;${X.SHARP}${X.DUSK}
   float row(float y){return y<-1.205?0.:y<-.735?1.:y<0.?2.:y<.735?3.:y<1.205?4.:5.;}
   float mid(float c){return c<.5?-1.44:c<1.5?-.97:c<2.5?-.5:c<3.5?.5:c<4.5?.97:1.44;}
   vec4 at(float r,float c){return (r<-.5||r>29.5)?vec4(0.):texture2D(seat,vec2((c+.5)/6.,(r+.5)/30.));}
@@ -38,7 +38,7 @@
     float c=row(y),i=floor(r+.44),f=fract(r+.44);vec4 s=at(i,c);
     float n=mix(at(i-1.,c).r,s.r,smoothstep(0.,.07,f));float body=smoothstep(.255,.225,abs(y-mid(c)));
     float near=0.;for(int k=-2;k<=2;k++){float w=1.-abs(float(k)+.5-f)*.36;near+=max(w,0.)*(at(i+float(k),2.).r+at(i+float(k),3.).r)*.5;}near=clamp(near/2.9,0.,1.);
-    float m=mix(near,n,body)*inside;vec3 col=mix(off,on,m);
+    float m=mix(near,n,body)*inside;if(night>0.)off=mix(off,dusk(off,texture2D(a,w,5.).rgb),night);vec3 col=mix(off,on,m);
     float d=length(vec2((f-.44)*.79,y-mid(c))),halo=exp(-d*d*16.),ring=smoothstep(.042,.012,abs(d-.17));
     vec3 grey=vec3(dot(col,vec3(.3,.6,.1)));
     col=mix(col,grey*vec3(1.9,.30,.16)+vec3(.20,.012,.0),s.b*body*inside*.86);
@@ -46,7 +46,7 @@
     col+=vec3(1.,.86,.62)*s.g*inside*halo*1.15;
     col+=vec3(1.,.80,.52)*inside*exp(-(r-wave)*(r-wave)*.16)*(.30+.45*halo);
     if(pick>.5){float e=length(vec2((r-pickAt.x)*.79,y-mid(pickAt.y)));col+=vec3(1.)*smoothstep(.045,.0,abs(e-.36))*.95*inside;}
-    col=mix(col,vec3(.10,.14,.165),smoothstep(.992,1.03,v.y));gl_FragColor=vec4(col*dim,1.);}`;
+    col=mix(col,vec3(.10,.14,.165)*(1.-night*.6),smoothstep(.992,1.03,v.y));gl_FragColor=vec4(col*dim,1.);}`;
   const program = frag => X.program(gl, VERT, frag);
   let film, cabin, seatTex, warm = false; const seatData = new Uint8Array(N * 4), sofar = new Float32Array(N * 4), goal = new Float32Array(N * 4);
   const setup = () => { warm = false; film = program(FILM); cabin = program(CABIN); X.triangle(gl); seatTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, seatTex); for (const [k, x] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST]]) gl.texParameteri(gl.TEXTURE_2D, k, x); };
@@ -140,14 +140,14 @@
   /** One moment of the flight: between a and b, `part` of the way. The last touch of sharpness waits until the camera rests, which saves half of the work. */
   const film_ = ([a, gotA], [b, gotB], i, part, mixed, deep, flows) => {
     const u = film.u, tile = j => [j % reel.cols / reel.cols, Math.floor(j / reel.cols) / reel.rows, 1 / reel.cols, 1 / reel.rows]; gl.useProgram(film.p); bind(a || plates.hero, 0); bind(b || plates.hero, 1); bind(plates.depth, 2); bind(reel ? reel.t : plates.depth, 3); bind(reel ? reel.flow : plates.depth, 4);
-    ['a', 'b', 'z', 'reel', 'flow'].forEach((k, n) => gl.uniform1i(u[k], n)); gl.uniform1f(u.part, part); gl.uniform1f(u.mixed, mixed); gl.uniform1f(u.deep, deep); gl.uniform1f(u.gotA, a ? gotA : 0); gl.uniform1f(u.gotB, b ? gotB : 0); gl.uniform1f(u.flows, flows ? 1 : 0); gl.uniform1f(u.sharp, SHARP * calmly); gl.uniform2f(u.eye, eye[0], eye[1]); gl.uniform2f(u.px, fit[0] / canvas.width, fit[1] / canvas.height); gl.uniform4f(u.fit, ...fit);
+    ['a', 'b', 'z', 'reel', 'flow'].forEach((k, n) => gl.uniform1i(u[k], n)); gl.uniform1f(u.part, part); gl.uniform1f(u.mixed, mixed); gl.uniform1f(u.deep, deep); gl.uniform1f(u.gotA, a ? gotA : 0); gl.uniform1f(u.gotB, b ? gotB : 0); gl.uniform1f(u.flows, flows ? 1 : 0); gl.uniform1f(u.sharp, SHARP * calmly); gl.uniform1f(u.night, night); gl.uniform2f(u.eye, eye[0], eye[1]); gl.uniform2f(u.px, fit[0] / canvas.width, fit[1] / canvas.height); gl.uniform4f(u.fit, ...fit);
     if (reel) { gl.uniform4f(u.inA, ...tile(i)); gl.uniform4f(u.inB, ...tile(Math.min(LAST, i + 1))); gl.uniform2f(u.edge, ...reel.edge); gl.uniform2f(u.edgeFlow, ...reel.edgeFlow); const q = Math.min(LAST - 1, i); gl.uniform4f(u.inFlow, q % 8 / 8, Math.floor(q / 8) / 8, .125, .125); gl.uniform4f(u.span, ...reel.range[q]); } gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
   /** The next drawing only covers part of what is there. */
   const over_ = (part, work) => { gl.enable(gl.BLEND); gl.blendColor(0, 0, 0, part); gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA); work(); gl.disable(gl.BLEND); };
   const cabin_ = now => {
     gl.useProgram(cabin.p); bind(plates.off, 0); bind(plates.on, 1); bind(seatTex, 2); for (let i = 0; i < N * 4; i++) seatData[i] = clamp(sofar[i]) * 255; gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, COLS, ROWS, 0, gl.RGBA, gl.UNSIGNED_BYTE, seatData); const u = cabin.u;
-    gl.uniform1i(u.a, 0); gl.uniform1i(u.b, 1); gl.uniform1i(u.seat, 2); gl.uniform4f(u.cab, ...cab); gl.uniform2f(u.dir, ...dir); gl.uniform1f(u.time, now / 1000); gl.uniform1f(u.dim, 1); gl.uniform1f(u.sharp, SHARP); gl.uniform2f(u.px, fit[0] / canvas.width, fit[1] / canvas.height); gl.uniform1f(u.wave, wave); gl.uniform1f(u.pick, picked >= 0 ? 1 : 0); gl.uniform2f(u.pickAt, Math.floor(Math.max(0, picked) / COLS), Math.max(0, picked) % COLS); gl.uniform4f(u.fit, ...fit); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.uniform1i(u.a, 0); gl.uniform1i(u.b, 1); gl.uniform1i(u.seat, 2); gl.uniform4f(u.cab, ...cab); gl.uniform2f(u.dir, ...dir); gl.uniform1f(u.time, now / 1000); gl.uniform1f(u.dim, 1); gl.uniform1f(u.night, night); gl.uniform1f(u.sharp, SHARP); gl.uniform2f(u.px, fit[0] / canvas.width, fit[1] / canvas.height); gl.uniform1f(u.wave, wave); gl.uniform1f(u.pick, picked >= 0 ? 1 : 0); gl.uniform2f(u.pickAt, Math.floor(Math.max(0, picked) / COLS), Math.max(0, picked) % COLS); gl.uniform4f(u.fit, ...fit); gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
   const draw = now => {
     if (!plates.hero) return false; const i = Math.min(LAST, Math.floor(at)), f = at - i, hero = [plates.hero, 1]; let more = calmly < 1;
@@ -168,18 +168,21 @@
     const iw = plates.on.naturalWidth, ih = plates.on.naturalHeight, long = Math.abs(cab[2]), wide = Math.abs(cab[3]) * .47, cw = tall ? wide : long, ch = tall ? long : wide, lead = long * .06;
     seats.forEach((s, i) => { const x = s.x - cw / 2 + dir[0] * lead, y = s.y - ch / 2 + dir[1] * lead, box = [x0 + x * w, y0 + y * h, cw * w, ch * h], [know, , lost, again] = goal.subarray(i * 4, i * 4 + 4); if (know) flat.drawImage(plates.on, x * iw, y * ih, cw * iw, ch * ih, ...box); if (lost) { flat.fillStyle = 'rgba(217,45,16,.72)'; flat.fillRect(...box); } if (again) { flat.strokeStyle = '#ff8a2a'; flat.lineWidth = 2; flat.strokeRect(box[0] + 2, box[1] + 2, box[2] - 4, box[3] - 4); } });
   };
-  let before = 0, busy = false, blank = false; // the camera follows the visitor all the time, and comes to rest on a whole picture, because those are the sharpest
+  let before = 0, busy = false, blank = false, night = G.light.night ? 1 : 0, nightWant = night; // the camera follows the visitor all the time, and comes to rest on a whole picture, because those are the sharpest
   const loop = now => {
     if (!seen || document.hidden) { tick = 0; return; } tick = requestAnimationFrame(loop); const gap = now - before, dt = Math.min(60, gap), passed = Math.min(200, gap); before = now; // passed: the camera keeps up with the visitor on a slow machine too
     const follows = now - followed < 140, p = still ? (want > LAST / 2 ? LAST : 0) : follows ? want : clamp(Math.round(want + way * .2), 0, LAST), far = Math.abs(p - at); if (pace.took(busy ? gap : 16, X.moving() || far > .02)) size();
     const calmTo = far > .02 ? 0 : 1; calmly += (calmTo - calmly) * (1 - Math.exp(-passed / 110)); if (Math.abs(calmTo - calmly) < .02) calmly = calmTo; else dirty = true;
     if (at !== p) { at += (p - at) * (still ? 1 : 1 - Math.exp(-passed / (follows || far > 1 ? 95 : 170))); if (Math.abs(p - at) < .01) at = p; place(); dirty = true; G.cabin.moved && G.cabin.moved(toScroll(at)); }
     if (at < 1 && !still) { eyeWant[2] = (eyeWant[2] || 0) + dt; const d = eyeWant[2] / 1000, tx = eyeWant[0] + Math.sin(d * .33) * .0022, ty = eyeWant[1] + Math.sin(d * .23 + 1) * .0011; const k = 1 - Math.exp(-dt / 325); eye[0] += (tx - eye[0]) * k; eye[1] += (ty - eye[1]) * k; dirty = true; }
+    if (night !== nightWant) { night = calm || Math.abs(nightWant - night) < .01 ? nightWant : night + (nightWant - night) * (1 - Math.exp(-dt / 220)); dirty = true; }
     if (wave > -20) { wave += dt * .021; if (wave > 40) wave = -99; }
     let moving = sparks.length > 0 || wave > -20; for (let s = 0; s < N; s++) { const i = s * 4; if (flashes[s] > .004) { flashes[s] *= Math.exp(-dt / 260); moving = true; } goal[i + 1] = flashes[s]; for (let q = 0; q < 4; q++) { const d = goal[i + q] - sofar[i + q]; if (Math.abs(d) > .004) { sofar[i + q] += d * (q === 1 ? 1 : 1 - Math.exp(-dt / (q ? 90 : 130))); moving = true; } else sofar[i + q] = goal[i + q]; } if (goal[i + 3]) moving = true; }
     busy = dirty || moving; if (busy) { dirty = moving; if (gl ? draw(now) : flatly()) dirty = true; } const lit = sparks.length > 0 || at < 1.2; if (lit || !blank) { drawSparks(dt); drawLights(now); } blank = !lit;
   };
   const wake = () => { if (!tick && seen && !document.hidden) { before = performance.now(); tick = requestAnimationFrame(loop); } };
+
+  G.light.listen(on => { nightWant = on ? 1 : 0; wake(); }); if (flat) stage.classList.add('flat');
 
   /* ---------- what the rest of the page may ask for ---------- */
   G.cabin = {

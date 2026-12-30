@@ -79,10 +79,11 @@ The app serves the page in `web/` itself, at `localhost:8080`.
 
 - **The cabin:** tell 180 passengers that their gate changed, then switch off the text company, Kafka or the whole server and see who still gets the news. It runs a copy of the Java rules in the browser (`web/service.js`), and nothing is sent.
 - **The devices:** a computer, a phone and a tablet. In practice they get demo messages. For real, it's your own inbox, phone and browser, after you have proved with a six digit code that an address is yours. A real message always says that it's a test and that no flight is behind it.
-- **The route:** a map of every part. Pick one to see what it does and the code behind it, switch it off to see what the rest does without it, and flip to the setup that a big company would need.
+- **The route:** three messages travel through a map of every part by themselves, and at each stop a small drawing shows what happens there. Click a part to stay, read more, see the code behind it or switch it off, and flip to the setup that a big company would run. On a phone the camera goes along with the messages.
 - **Under the floor:** the same rules as trays on belts, one step at a time, with switches at the end.
 - **Send your own:** a demo account with a list of people. They have to say yes first, a draft is checked for things you never said, and one wrong number doesn't touch the others. In the demo this runs in the browser (`web/accounts.js`). With the service behind the page, the same screen uses `/my`.
 - **Walk me through:** nine stops with the arrow keys, for showing the project to somebody.
+- **Day and night:** the switch in the header. The big pictures are darkened in the shader, where lamps, windows and signs stay lit.
 - **`/admin.html`:** the dashboard. Counts, breakers, every try, switches, and putting messages back. It asks for the admin key.
 
 The code that the page shows is cut out of the real files by `e2e/snippets.py`, and the tests fail if the two differ.

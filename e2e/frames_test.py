@@ -76,6 +76,15 @@ def glide(page, name):
     page.wait_for_function('Number.isInteger(Gate.cabin.debug().at)', timeout=15000)  # it comes to rest on a whole picture, the sharpest place
 
 
+CONTRAST = """() => { // words on a plain background in the sections that change their colours. 4.5 to 1, and 3 to 1 for large words
+    const rgb = s => (s.match(/[\\d.]+/g) || []).map(Number), lum = c => { const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }; return .2126 * f(c[0]) + .7152 * f(c[1]) + .0722 * f(c[2]); }, out = [];
+    for (const e of document.querySelectorAll('#why *, #plan .wrap *, #yours *, #proof *, #real *, .says *, .ask *')) {
+        if (![...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) || !e.getClientRects().length || e.disabled || e.closest('svg, .board, pre, .dead')) continue; const s = getComputedStyle(e); if (s.visibility !== 'visible') continue;
+        let b = e, back = null; while (b) { const c = getComputedStyle(b), q = rgb(c.backgroundColor); if (c.backgroundImage !== 'none' && b !== e) { back = null; break; } if (q.length === 3 || q[3] === 1) { back = q; break; } b = b.parentElement; } if (!back) continue;
+        const a = lum(rgb(s.color)), z = lum(back), k = (Math.max(a, z) + .05) / (Math.min(a, z) + .05), big = parseFloat(s.fontSize) >= 24 || parseFloat(s.fontSize) >= 18.6 && +s.fontWeight >= 700; if (k < (big ? 3 : 4.5)) out.push(`${e.textContent.trim().slice(0, 28)} ${k.toFixed(1)}`);
+    } return [...new Set(out)].slice(0, 12); }"""
+
+
 COVERED = """() => [...document.querySelectorAll('button, a, input, select, textarea, summary, [role=button]')].filter(b => {
     const r = b.getBoundingClientRect(), s = getComputedStyle(b); if (!r.width || s.visibility !== 'visible' || b.disabled || b.closest('.steps-text article:not(.on)')) return false;
     const x = r.x + r.width / 2, y = r.y + r.height / 2; if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) return false;
@@ -171,8 +180,21 @@ def boards(page, name):
 
 
 def route(page, name):
-    """Every stop of the map says what it does, and its code can be opened."""
-    page.locator('.route figure').scroll_into_view_if_needed()
+    """The map plays by itself, stops where somebody clicks, and every stop says what it does. Its code can be opened."""
+    page.evaluate("scrollTo(0, document.querySelector('.route').getBoundingClientRect().top + scrollY - 60)")
+    page.wait_for_function('Gate.map.state.riding', timeout=10000)
+    page.wait_for_function("Gate.map.state.now === 'app'", timeout=30000)
+    page.wait_for_timeout(1800)  # on a phone the camera is still moving
+    spot = page.evaluate("(() => { const r = document.querySelector('[data-stop=table] .shell').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()")
+    page.touchscreen.tap(*spot) if name == 'phone' else page.mouse.click(*spot)
+    assert page.evaluate('Gate.map.state.now') == 'table' and not page.evaluate('Gate.map.state.riding'), 'a click has to stop the ride'
+    page.wait_for_timeout(1200)
+    page.screenshot(path=f'{here}/pictures/{name}-route-stopped.png')
+    # On a phone nothing may lie on top of the map any more, and its words must be large enough to read.
+    lies = page.evaluate("(() => { const r = document.querySelector('.route figure').getBoundingClientRect(); return [.2, .5, .8].flatMap(x => [.2, .5, .8].map(y => document.elementFromPoint(r.x + r.width * x, r.y + r.height * y))).filter(e => e && !e.closest('.route figure, header.top')).map(e => e.tagName + ' ' + e.className); })()")
+    assert name == 'laptop' or not lies, f'{name}: something covers the map: {lies}'  # on a laptop the card sits in the empty corner of the map
+    letters = page.evaluate("document.querySelector('[data-stop=table] text').getBoundingClientRect().height")
+    assert letters >= 14, f'{name}: the names on the map are too small: {letters}'
     stops = page.locator('[data-stop]')
     assert stops.count() == 14
     for i in range(14):
@@ -195,11 +217,42 @@ def route(page, name):
     page.locator('#many').click()
     assert dark() == [], 'a second broker takes over'
     page.locator('#one').click()
+    page.locator('[data-step="1"]').click()
+    assert page.evaluate('Gate.map.state.now') == 'redis'
+    # every little drawing, at eleven moments, on its own
+    page.evaluate("""(() => { const svg = document.createElementNS(Gate.scenes.NS, 'svg'); document.body.append(svg);
+        for (const n of Gate.scenes.names) { const show = Gate.scenes.make(svg, n); for (let i = 0; i <= 10; i++) show(i / 10); if (/NaN|undefined/.test(svg.innerHTML)) throw new Error('scene ' + n); } svg.remove(); })()""")
+    page.evaluate('Gate.map.ride()')
+    for text in ('its own key', 'which means', 'written down first', 'or neither is', 'a line of their own'):
+        expect(page.locator('[data-part].now .does')).to_contain_text(text, timeout=30000)
     page.locator('#ride').click()
-    for text in ('makes a key', 'both or neither', 'the row says SENT'):
-        expect(page.locator('#ride-says')).to_contain_text(text, timeout=30000)
-    expect(page.locator('#ride')).to_have_text('Send one through', timeout=10000)
+    expect(page.locator('#ride')).to_have_text('Play')
     print(f'{name}: the route map ok')
+
+
+def night(page, name):
+    """The switch turns the whole page dark, the choice stays, and the words can still be read."""
+    page.evaluate('scrollTo(0, 0)')
+    page.wait_for_timeout(500)
+    page.locator('#light').click()
+    page.wait_for_timeout(1200)
+    page.screenshot(path=f'{here}/pictures/{name}-night-top.png')
+    assert page.evaluate("document.documentElement.classList.contains('night') && localStorage.light === 'night'")
+    weak = page.evaluate(CONTRAST)
+    assert not weak, f'{name}: hard to read at night: {weak}'
+    for part in ('#why', '#devices', '.route', '#yours', '#proof', '.last'):
+        page.evaluate(f"scrollTo(0, document.querySelector('{part}').getBoundingClientRect().top + scrollY - 40)")
+        page.wait_for_timeout(1200)
+        page.screenshot(path=f"{here}/pictures/{name}-night-{part.strip('#.')}.png")
+    assert page.evaluate("document.querySelector('.last .plate').currentSrc.endsWith('end-n.webp')")
+    page.evaluate('scrollTo(0, 0)')
+    page.wait_for_timeout(500)
+    page.locator('#light').click()
+    assert page.evaluate("!document.documentElement.classList.contains('night') && document.querySelector('.last .plate').getAttribute('src') === 'img/end.webp'")
+    page.wait_for_timeout(900)
+    weak = page.evaluate(CONTRAST)
+    assert not weak, f'{name}: hard to read by day: {weak}'
+    print(f'{name}: day and night ok')
 
 
 def yours(page, name):
@@ -349,6 +402,7 @@ with sync_playwright() as p:
         hall(page, name)
         yours(page, name)
         walk(page, name)
+        night(page, name)
         page.evaluate('scrollTo(0, 1e6)')
         page.wait_for_timeout(1500)
         page.screenshot(path=f'{here}/pictures/{name}-end.png')

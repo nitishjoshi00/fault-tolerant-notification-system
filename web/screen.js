@@ -56,5 +56,8 @@
   }
   /** A light touch of sharpness for pictures that are shown larger or smaller than they are. */
   const SHARP = 'vec3 crisp(sampler2D t,vec2 u,vec2 px,float k){vec3 c=texture2D(t,u).rgb;if(k<=0.)return c;vec3 b=texture2D(t,u+vec2(px.x,0.)).rgb+texture2D(t,u-vec2(px.x,0.)).rgb+texture2D(t,u+vec2(0.,px.y)).rgb+texture2D(t,u-vec2(0.,px.y)).rgb;return clamp(c+(c-b*.25)*k,0.,1.);}';
-  window.Gate.screen = { context, file, unpack, picture, texture, bigTexture, program, triangle, moving, quiet, Pace, SHARP };
+  /** The same picture at night: everything goes dark and blue, and what is a lamp, a lit window or a sign stays bright. m: a blurred copy of the picture, for the glow around the lamps. */
+  const DUSK = `vec3 dusk(vec3 c,vec3 m){float l=dot(c,vec3(.3,.6,.1)),n=dot(m,vec3(.3,.6,.1)),near=smoothstep(.12,.4,m.r-max(m.g,m.b)),lamp=max(smoothstep(.86,.97,l)*smoothstep(.03,.1,c.r-c.b),near*smoothstep(.7,.9,l)),red=smoothstep(.36,.56,c.r-max(c.g,c.b))*.8;
+    return (l*vec3(.24,.33,.56)+c*vec3(.12,.12,.16))*(.42+.62*l)*(1.-min(1.,lamp+red))+c*vec3(1.06,.95,.78)*lamp+c*vec3(.98,.8,.7)*red*(1.-lamp)+vec3(.30,.17,.05)*smoothstep(.72,.95,n)*smoothstep(.04,.12,m.r-m.b)+vec3(.16,.03,.01)*near;}`;
+  window.Gate.screen = { context, file, unpack, picture, texture, bigTexture, program, triangle, moving, quiet, Pace, SHARP, DUSK };
 })();

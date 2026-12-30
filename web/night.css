@@ -1,0 +1,22 @@
+/* The page at night. The big pictures are darkened in cabin.js or have a second version, everything else changes its colours here. */
+#why,#plan,.says,.ask,#devices,#yours,#proof,#real,.log,.top{transition:background-color .6s,color .4s}
+.night{--fog:#101f2e;color-scheme:dark}
+.night :is(#why,#plan,#proof,#devices){--ink:#e8eef4;color:var(--ink);--red:#e8502b}
+.night #plan{--card:#182b3d;--panel:#0d1926;--yes:#2f9a72;--mark:#ffd98f;--soft:#26394c;--mute:#a9bac8;--gone:#34475a;--line-email:#3b9fdd;--line-text:#f0692f;--line-push:#c9a45a}
+.night .mail rect{stroke:#0d1926}.night .scene{box-shadow:none}.night .scene .tap{fill:#fff5}.night .glow{fill:#ffcf94}.night .stop.now .glow{opacity:.5}
+.night #why .btn:not(.hot),.night #proof .btn:not(.hot){background:#e8eef4;color:#12242b}.night .btn.hot:not(:disabled){background:#d93c17;color:#fff}.night .btn:disabled{background:#2a3a4a;color:#cfdbe6}
+.night .board{box-shadow:inset 0 0 0 1px #000,inset 0 2px 0 #ffffff1c,0 18px 40px -18px #000}
+.night .asked details{border-color:#3a4d60}
+.night #devices{background:#0a1522}.night .view{background:#1b2740}.night .says{color:var(--ink);background:linear-gradient(#0e1a2bf5 0,#0e1a2bc4 52%,#0e1a2b00)}.night #devices :is(.tabs,.mode){background:#22354a}.night #devices :is(.tabs,.mode) button[aria-pressed=true]{background:#e8eef4;color:#12242b}.night #devices .mode button:disabled{color:#a9bac8}
+.night #devices .field input{background:#182b3d;border-color:#6f8498;color:#e8eef4}.night #devices .field input[readonly]{background:#142434}
+.night .steps li{color:#a9bac8}.night .steps li:before{border-color:#7d93a8}.night .steps li:not(:last-child):after{background:#4a6076}.night .steps :is(.done,.here){color:#e8eef4}.night .steps .done:before{background:#2f9a72;border-color:#2f9a72}.night .steps .fail,.night #now.bad{color:#ff9d80}
+/* the three screens in dark mode, like most phones after sunset */
+.night .scr{background:#111f2c;color:#e8eef4}.night .mail header,.night .text header{background:#16273a;border-color:#2b3f54}.night .mail .msg{background:#182b3d;border-color:#2b3f54}.night .scr :is(.cnt,time,small,.none){color:#a9bac8}.night .text .msg{background:#26394c}.night .push{background:linear-gradient(170deg,#0c1830,#2c3560 60%,#6b4a6c)}.night .push>time,.night .push>small{color:#fff}.night .push .msg{background:#1b2c40f2;color:#e8eef4}
+.night #yours{background:#122a3a}.night #yours .field input,.night #yours :is(select,textarea){background:#e8eef4;color:#12242b}
+.night .tag{background:radial-gradient(circle at 23px 50%,#122a3a 8px,#0003 8.5px 10px,transparent 10.5px) #f6f5f0}
+.night .flow{background:#1d3247}.night .runs figcaption{color:#a9bac8}.night #proof pre{background:#08121c;color:#dfe9eb}
+.night #real{background:#0a1522}.night .log{background:#08121c}
+.night #tour{background:#1b2c40;color:#e8eef4}.night #tour .btn:not(.hot){background:#2b3f54;color:#e8eef4}
+.night #stage .plate,.night #stage.flat #sky{filter:brightness(.46) saturate(.55) sepia(.25) hue-rotate(185deg)}.night .shade{opacity:calc((1 - var(--p)*5)*.7)}
+.night .last{background:#0a1322}.night .bye:before{background:linear-gradient(transparent 0,#0a13224d 90px,#0a1322a6 210px,#0a1322d9 56%,#0a1322f5 88%)}.night .jet{filter:brightness(.5) saturate(.8)}
+.night #plan .mode button[aria-pressed=true]{background:#e8eef4;color:#12242b}
