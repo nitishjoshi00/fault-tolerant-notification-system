@@ -132,6 +132,8 @@ Every push runs two jobs on GitHub:
 1. 78 tests with a real Postgres and Redis and an in-memory Kafka. A provider that keeps failing, a message that arrives twice, a consumer that dies while sending, a lost ticket, wrong codes, bad settings, and the exact requests that Resend, Twilio, Claude and the push services get. For the accounts: nobody is written to before their yes, a stop counts for a message that is already waiting, one account can't see or touch another's, a second tap sends nothing twice, and a forged webhook is refused.
 2. The files in `deploy/` start the whole service, and a real browser asks for a code, sends a message, switches email off, watches the DLQ, puts the message back, opens a demo account, answers an invitation and stops it again. `e2e/frames_test.py` looks at all 64 pictures of the flight and presses every button, on a laptop and a phone size. Then `e2e/kill_test.py` kills Kafka and sends 100 messages, starts it again, sends 200 more and kills the app halfway. All 300 have to arrive.
 
+The workflow "Load test" runs only when somebody starts it. 50 callers hand in 5,000 messages at the same moment, `e2e/load_test.py` measures how fast they get their 202, and then counts in Postgres that none is missing.
+
 No test sends a real email, text or push. That needs keys.
 
 ## What it promises, and what it doesn't
