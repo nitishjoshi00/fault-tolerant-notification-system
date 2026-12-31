@@ -47,7 +47,7 @@ public class Verifications {
         redis.opsForValue().set(key, Fingerprint.of(key + code), CODE_LIFE);
         redis.delete(key + ":guesses");
         notifications.accept(new NotificationRequest(recipient, channel, null, null, "check-code",
-                Map.of("code", code)), null);
+                Map.of("code", code), (int) CODE_LIFE.toMinutes()), null); // a code that no longer works is not sent either
     }
 
     /** Returns the token, or throws. Five wrong guesses kill the code: with a million codes, guessing gets nowhere. */

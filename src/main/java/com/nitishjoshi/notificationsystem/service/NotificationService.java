@@ -15,6 +15,7 @@ import com.nitishjoshi.notificationsystem.repository.TemplateRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -110,6 +111,7 @@ public class NotificationService {
                 .content(text.content())
                 .idempotencyKey(idempotencyKey)
                 .requestHash(idempotencyKey == null ? null : hash(request))
+                .expiresAt(request.validMinutes() == null ? null : Instant.now().plus(Duration.ofMinutes(request.validMinutes())))
                 .simulated(simulated));
     }
 
@@ -183,6 +185,9 @@ public class NotificationService {
                 add(all, name);
                 add(all, value);
             });
+        }
+        if (request.validMinutes() != null) { // only then, so that the keys from before V6 still match
+            add(all, "valid " + request.validMinutes());
         }
         return Fingerprint.of(all.toString());
     }

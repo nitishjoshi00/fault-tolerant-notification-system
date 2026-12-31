@@ -49,6 +49,10 @@ public class DeliveryService {
         }
         // Before the claim, because a claim runs out and the line for a slot can be long.
         rateLimiter.waitForTurn(notification.getChannel());
+        if (ledger.expired(notification)) {
+            log.info("Notification {} is too late to be of use, not sending it", id);
+            return;
+        }
         if (notifications.claim(id, claimSeconds) == 0) {
             finishedOrBusy(id);
             return;
@@ -80,7 +84,8 @@ public class DeliveryService {
     }
 
     private static boolean isFinished(NotificationStatus status) {
-        return status == NotificationStatus.SENT || status == NotificationStatus.BOUNCED || status == NotificationStatus.DLQ;
+        return status == NotificationStatus.SENT || status == NotificationStatus.BOUNCED
+                || status == NotificationStatus.EXPIRED || status == NotificationStatus.DLQ;
     }
 
     /** Called for every message on a DLQ. */

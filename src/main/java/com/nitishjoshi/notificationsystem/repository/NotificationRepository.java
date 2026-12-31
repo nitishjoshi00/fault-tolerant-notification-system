@@ -30,8 +30,21 @@ public interface NotificationRepository extends JpaRepository<Notification, UUID
              where id = :id
                and (status in ('PENDING', 'RETRYING')
                     or (status = 'PROCESSING' and locked_until < now()))
+               and (expires_at is null or expires_at > now())
             """)
     int claim(UUID id, int claimSeconds);
+
+    /** Returns 1 if this call found the message too late to be of use. Whoever is sending it right now may finish. */
+    @Transactional
+    @Modifying(clearAutomatically = true)
+    @Query(nativeQuery = true, value = """
+            update notifications
+               set status = 'EXPIRED', locked_until = null, updated_at = now()
+             where id = :id and expires_at <= now()
+               and (status in ('PENDING', 'RETRYING')
+                    or (status = 'PROCESSING' and locked_until < now()))
+            """)
+    int markExpired(UUID id);
 
     @Transactional
     @Modifying(clearAutomatically = true)
@@ -55,13 +68,13 @@ public interface NotificationRepository extends JpaRepository<Notification, UUID
             """)
     int markFailed(UUID id, String error);
 
-    /** SENT stays SENT: a late duplicate on the DLQ must not hide a message that arrived. */
+    /** SENT stays SENT: a late duplicate on the DLQ must not hide a message that arrived. The same goes for EXPIRED. */
     @Transactional
     @Modifying(clearAutomatically = true)
     @Query(nativeQuery = true, value = """
             update notifications
                set status = 'DLQ', locked_until = null, updated_at = now()
-             where id = :id and status not in ('SENT', 'BOUNCED', 'DLQ')
+             where id = :id and status not in ('SENT', 'BOUNCED', 'EXPIRED', 'DLQ')
             """)
     int markDead(UUID id);
 

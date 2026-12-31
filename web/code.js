@@ -33,8 +33,8 @@ window.Gate.CODE = {
  "save": {
   "title": "One transaction, two rows",
   "file": "src/main/java/com/nitishjoshi/notificationsystem/service/NotificationService.java",
-  "from": 116,
-  "to": 125,
+  "from": 118,
+  "to": 127,
   "code": "/** The row and its ticket, always together. A mailing calls this once for each receiver, all in one transaction. */\n@Transactional\npublic Notification save(Notification.NotificationBuilder message) {\n    Instant now = Instant.now();\n    // Flush now: the outbox row points at this one, so Postgres has to know it first.\n    Notification saved = notifications.saveAndFlush(message.id(UUID.randomUUID()).status(NotificationStatus.PENDING)\n            .createdAt(now).updatedAt(now).build());\n    writeTicket(saved.getId(), saved.getChannel());\n    return saved;\n}",
   "notes": [
    [
@@ -134,8 +134,8 @@ window.Gate.CODE = {
   "title": "Only one may send it",
   "file": "src/main/java/com/nitishjoshi/notificationsystem/repository/NotificationRepository.java",
   "from": 22,
-  "to": 34,
-  "code": "/** Returns 1 if this consumer may send the notification, 0 if it is finished or somebody else has it. */\n@Transactional\n@Modifying(clearAutomatically = true)\n@Query(nativeQuery = true, value = \"\"\"\n        update notifications\n           set status = 'PROCESSING',\n               locked_until = now() + make_interval(secs => :claimSeconds),\n               updated_at = now()\n         where id = :id\n           and (status in ('PENDING', 'RETRYING')\n                or (status = 'PROCESSING' and locked_until < now()))\n        \"\"\")\nint claim(UUID id, int claimSeconds);",
+  "to": 35,
+  "code": "/** Returns 1 if this consumer may send the notification, 0 if it is finished or somebody else has it. */\n@Transactional\n@Modifying(clearAutomatically = true)\n@Query(nativeQuery = true, value = \"\"\"\n        update notifications\n           set status = 'PROCESSING',\n               locked_until = now() + make_interval(secs => :claimSeconds),\n               updated_at = now()\n         where id = :id\n           and (status in ('PENDING', 'RETRYING')\n                or (status = 'PROCESSING' and locked_until < now()))\n           and (expires_at is null or expires_at > now())\n        \"\"\")\nint claim(UUID id, int claimSeconds);",
   "notes": [
    [
     5,
@@ -150,7 +150,7 @@ window.Gate.CODE = {
     "The second consumer finds PROCESSING here, so its update changes 0 rows and it stops."
    ],
    [
-    12,
+    13,
     "1 means mine, 0 means somebody else's."
    ]
   ]
@@ -159,8 +159,8 @@ window.Gate.CODE = {
   "title": "What a consumer does with a message",
   "file": "src/main/java/com/nitishjoshi/notificationsystem/service/DeliveryService.java",
   "from": 42,
-  "to": 70,
-  "code": "/** Throws when the send failed. Spring Kafka sees the exception and moves the message to a retry topic. */\npublic void deliver(UUID id) {\n    Notification notification = notifications.findById(id)\n            .orElseThrow(() -> new IllegalArgumentException(\"No notification with id \" + id));\n    if (isFinished(notification.getStatus())) {\n        log.info(\"Notification {} is already {}, skipping the duplicate\", id, notification.getStatus());\n        return;\n    }\n    // Before the claim, because a claim runs out and the line for a slot can be long.\n    rateLimiter.waitForTurn(notification.getChannel());\n    if (notifications.claim(id, claimSeconds) == 0) {\n        finishedOrBusy(id);\n        return;\n    }\n    long start = System.nanoTime();\n    String receipt;\n    try {\n        receivers.checkStillYes(notification);\n        receipt = router.route(notification);\n    } catch (RuntimeException e) {\n        ledger.failed(notification, e, millisSince(start));\n        if (e instanceof AddressGoneException) {\n            bounces.gone(notification, e.getMessage());\n        }\n        throw e;\n    }\n    // Outside the try: if only this write fails, the message did go out and must not be logged as a failed send.\n    ledger.sent(notification, receipt, millisSince(start));\n}",
+  "to": 74,
+  "code": "/** Throws when the send failed. Spring Kafka sees the exception and moves the message to a retry topic. */\npublic void deliver(UUID id) {\n    Notification notification = notifications.findById(id)\n            .orElseThrow(() -> new IllegalArgumentException(\"No notification with id \" + id));\n    if (isFinished(notification.getStatus())) {\n        log.info(\"Notification {} is already {}, skipping the duplicate\", id, notification.getStatus());\n        return;\n    }\n    // Before the claim, because a claim runs out and the line for a slot can be long.\n    rateLimiter.waitForTurn(notification.getChannel());\n    if (ledger.expired(notification)) {\n        log.info(\"Notification {} is too late to be of use, not sending it\", id);\n        return;\n    }\n    if (notifications.claim(id, claimSeconds) == 0) {\n        finishedOrBusy(id);\n        return;\n    }\n    long start = System.nanoTime();\n    String receipt;\n    try {\n        receivers.checkStillYes(notification);\n        receipt = router.route(notification);\n    } catch (RuntimeException e) {\n        ledger.failed(notification, e, millisSince(start));\n        if (e instanceof AddressGoneException) {\n            bounces.gone(notification, e.getMessage());\n        }\n        throw e;\n    }\n    // Outside the try: if only this write fails, the message did go out and must not be logged as a failed send.\n    ledger.sent(notification, receipt, millisSince(start));\n}",
   "notes": [
    [
     4,
@@ -172,22 +172,26 @@ window.Gate.CODE = {
    ],
    [
     10,
+    "Is it still of use? \"Your gate has changed\" helps nobody once the plane is gone."
+   ],
+   [
+    14,
     "Takes it, or finds out that somebody else has."
    ],
    [
-    17,
+    21,
     "The last look: has this person said stop while the message was waiting?"
    ],
    [
-    18,
+    22,
     "Now it goes to the email, text or push company."
    ],
    [
-    24,
+    28,
     "The exception tells Kafka to put the message on a retry topic."
    ],
    [
-    27,
+    31,
     "Written down after the company said yes. If the app dies right before this line, the message goes out twice."
    ]
   ]
@@ -257,8 +261,8 @@ window.Gate.CODE = {
  "dead": {
   "title": "Given up, and written down",
   "file": "src/main/java/com/nitishjoshi/notificationsystem/service/DeliveryLedger.java",
-  "from": 50,
-  "to": 61,
+  "from": 62,
+  "to": 73,
   "code": "/** Returns the notification if this call moved it to the DLQ, so that somebody can be told. */\n@Transactional\npublic Optional<Notification> dead(UUID id) {\n    if (notifications.markDead(id) == 0) {\n        return Optional.empty(); // it was sent after all, or it is on the DLQ already\n    }\n    Notification n = notifications.findById(id).orElseThrow();\n    audit.save(AuditEntry.builder().action(\"MOVED_TO_DLQ\").notificationId(id).detail(n.getLastError())\n            .createdAt(Instant.now()).build());\n    metrics.counter(\"notifications.dlq\", \"channel\", n.getChannel().name()).increment();\n    return Optional.of(n);\n}",
   "notes": [
    [
@@ -282,8 +286,8 @@ window.Gate.CODE = {
  "again": {
   "title": "Again, but only where it failed",
   "file": "src/main/java/com/nitishjoshi/notificationsystem/service/NotificationService.java",
-  "from": 138,
-  "to": 142,
+  "from": 140,
+  "to": 144,
   "code": "/** For the sender: tries again for the people who didn't get it, and leaves everybody else in peace. */\n@Transactional\npublic int requeueMailing(UUID mailingId) {\n    return (int) notifications.findDeadOfMailing(mailingId).stream().filter(this::requeue).count();\n}",
   "notes": [
    [
@@ -425,8 +429,8 @@ window.Gate.CODE = {
  "rescue": {
   "title": "Looking for the lost ones",
   "file": "src/main/java/com/nitishjoshi/notificationsystem/repository/NotificationRepository.java",
-  "from": 104,
-  "to": 116,
+  "from": 117,
+  "to": 129,
   "code": "/**\n * Unfinished, untouched for a while, and with no ticket waiting in the outbox. A long line at a slow provider\n * looks the same, which does no harm: the extra ticket finds the message already sent and is dropped.\n */\n@Query(nativeQuery = true, value = \"\"\"\n        select * from notifications n\n         where status in ('PENDING', 'PROCESSING', 'RETRYING')\n           and updated_at < now() - make_interval(mins => :minutes)\n           and not exists (select 1 from outbox o where o.notification_id = n.id and o.published_at is null)\n         order by updated_at limit :max\n           for update of n skip locked\n        \"\"\")\nList<Notification> lockStuck(int minutes, int max);",
   "notes": [
    [

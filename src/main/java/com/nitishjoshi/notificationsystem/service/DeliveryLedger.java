@@ -47,6 +47,18 @@ public class DeliveryLedger {
         log(n, problem instanceof PermanentDeliveryException ? Outcome.REJECTED : Outcome.FAILED, error, millis);
     }
 
+    /** True if the message is too late to be of use, and this call has put it aside. */
+    @Transactional
+    public boolean expired(Notification n) {
+        if (n.getExpiresAt() == null || notifications.markExpired(n.getId()) == 0) {
+            return false;
+        }
+        audit.save(AuditEntry.builder().action("EXPIRED").notificationId(n.getId()).detail(n.getLastError())
+                .createdAt(Instant.now()).build());
+        metrics.counter("notifications.expired", "channel", n.getChannel().name()).increment();
+        return true;
+    }
+
     /** Returns the notification if this call moved it to the DLQ, so that somebody can be told. */
     @Transactional
     public Optional<Notification> dead(UUID id) {
