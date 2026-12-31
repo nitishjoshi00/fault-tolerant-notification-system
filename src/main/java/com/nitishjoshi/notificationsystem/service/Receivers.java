@@ -75,7 +75,7 @@ public class Receivers {
                 limits.check(channel, address);
             }
             notifications.accept(new NotificationRequest(address, channel, null, null, "invite",
-                    Map.of("sender", account.getName(), "link", link(saved))), null, account.isDemo());
+                    Map.of("sender", account.getName(), "link", link(saved)), null), null, account.isDemo());
         }
         return saved;
     }

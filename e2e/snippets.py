@@ -54,6 +54,7 @@ SNIPPETS = {
     "deliver": (JAVA + "service/DeliveryService.java", "/** Throws when the send failed", "^    }", "What a consumer does with a message", {
         "isFinished(notification": "Kafka may hand out a message twice. A finished one is skipped.",
         "waitForTurn": "Waits for a free slot. That isn't a failure and uses up no try.",
+        "ledger.expired": "Is it still of use? \"Your gate has changed\" helps nobody once the plane is gone.",
         "notifications.claim": "Takes it, or finds out that somebody else has.",
         "checkStillYes": "The last look: has this person said stop while the message was waiting?",
         "router.route": "Now it goes to the email, text or push company.",

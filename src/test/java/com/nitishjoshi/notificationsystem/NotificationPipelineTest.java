@@ -178,6 +178,53 @@ class NotificationPipelineTest extends RealStack {
     }
 
     @Test
+    void aMessageThatIsTooLateIsNotSentAnyMore() throws Exception {
+        doThrow(new RetryableDeliveryException("Twilio answered 503"))
+                .when(channelRouter).route(argThat(to("+353851112222")));
+        UUID id = submitValidFor(5, "+353851112222", "Your gate is now 22");
+        awaitStatus(id, NotificationStatus.RETRYING);
+
+        // The outage takes longer than the message is worth. Then the company is back.
+        jdbc.update("update notifications set expires_at = now() - interval '1 second' where id = ?", id);
+        doReturn("receipt-3").when(channelRouter).route(argThat(to("+353851112222")));
+
+        awaitStatus(id, NotificationStatus.EXPIRED, Duration.ofSeconds(20));
+        assertThat(repository.findById(id).orElseThrow().getSentAt()).isNull();
+        assertThat(jdbc.queryForObject("select count(*) from audit_log where action = 'EXPIRED' and notification_id = ?",
+                Integer.class, id)).isEqualTo(1);
+        // It is finished: no consumer can take it, and it doesn't count as lost.
+        assertThat(repository.claim(id, 3)).isZero();
+        assertThat(repository.markDead(id)).isZero();
+    }
+
+    @Test
+    void aMessageThatIsStillInTimeIsSent() throws Exception {
+        UUID id = submitValidFor(5, "+353851113333", "Your gate is now 22");
+
+        awaitStatus(id, NotificationStatus.SENT);
+        assertThat(repository.findById(id).orElseThrow().getExpiresAt()).isAfter(Instant.now());
+    }
+
+    @Test
+    void aMessageCannotBeWorthlessFromTheStart() throws Exception {
+        for (int minutes : new int[] {0, -5, 10_081}) {
+            validFor(minutes, "+353851114444", "Your gate is now 22").andExpect(status().isBadRequest());
+        }
+    }
+
+    private UUID submitValidFor(int minutes, String recipient, String content) throws Exception {
+        String body = validFor(minutes, recipient, content).andExpect(status().isAccepted())
+                .andReturn().getResponse().getContentAsString();
+        return UUID.fromString(JsonPath.read(body, "$.id"));
+    }
+
+    private ResultActions validFor(int minutes, String recipient, String content) throws Exception {
+        return mockMvc.perform(post("/notifications").contentType(MediaType.APPLICATION_JSON).content("""
+                {"recipient":"%s","channel":"SMS","content":"%s","validMinutes":%d}
+                """.formatted(recipient, content, minutes)));
+    }
+
+    @Test
     void aFailingMessageDoesNotHoldUpTheOneBehindIt() throws Exception {
         doThrow(new RetryableDeliveryException("timeout"))
                 .when(channelRouter).route(argThat(to("stuck@example.com")));

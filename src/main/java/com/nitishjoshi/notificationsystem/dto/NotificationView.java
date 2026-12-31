@@ -11,14 +11,15 @@ import java.util.UUID;
 
 /** What the outside world may see. The recipient is masked and the content is left out. */
 public record NotificationView(UUID id, NotificationChannel channel, String recipient, NotificationStatus status,
-        int retryCount, String lastError, Instant createdAt, Instant updatedAt, Instant sentAt, List<Attempt> attempts) {
+        int retryCount, String lastError, Instant createdAt, Instant updatedAt, Instant sentAt, Instant expiresAt,
+        List<Attempt> attempts) {
 
     public record Attempt(String outcome, String error, long durationMs, Instant at) {
     }
 
     public static NotificationView of(Notification n, List<DeliveryAttempt> attempts) {
         return new NotificationView(n.getId(), n.getChannel(), mask(n.getChannel(), n.getRecipient()), n.getStatus(),
-                n.getRetryCount(), n.getLastError(), n.getCreatedAt(), n.getUpdatedAt(), n.getSentAt(),
+                n.getRetryCount(), n.getLastError(), n.getCreatedAt(), n.getUpdatedAt(), n.getSentAt(), n.getExpiresAt(),
                 attempts.stream().map(a -> new Attempt(a.getOutcome().name(), a.getError(), a.getDurationMs(),
                         a.getCreatedAt())).toList());
     }

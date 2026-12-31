@@ -36,6 +36,7 @@ flowchart LR
   C -->|worked| S["SENT"]
   C -->|failed| R["retry topics: 2 s, 4 s, 8 s"]
   R --> C
+  C -->|"too late to be of use"| X["EXPIRED"]
   C -->|4 failures, or can never work| D["DLQ + alert"]
   D -->|requeue| DB
   DB -->|"no progress for 30 minutes: new ticket"| T
@@ -103,7 +104,7 @@ The page is plain HTML, CSS and JavaScript without a build step. Its scenes were
 
 | Call | What it does |
 |---|---|
-| `POST /notifications` | Accepts one. Send an `Idempotency-Key` header and a repeated request returns the first one. The same key with a different message is a 422 |
+| `POST /notifications` | Accepts one. `validMinutes` says how long it is of use: after that it becomes `EXPIRED` and is not sent. Send an `Idempotency-Key` header and a repeated request returns the first one. The same key with a different message is a 422 |
 | `POST /verifications` | Sends a six digit code to an address |
 | `POST /verifications/confirm` | Swaps the code for a token. Send it as `X-Recipient-Token` |
 | `GET /notifications/{id}` | Status and every try. The recipient is masked |
@@ -129,7 +130,7 @@ The page is plain HTML, CSS and JavaScript without a build step. Its scenes were
 
 Every push runs two jobs on GitHub:
 
-1. 78 tests with a real Postgres and Redis and an in-memory Kafka. A provider that keeps failing, a message that arrives twice, a consumer that dies while sending, a lost ticket, wrong codes, bad settings, and the exact requests that Resend, Twilio, Claude and the push services get. For the accounts: nobody is written to before their yes, a stop counts for a message that is already waiting, one account can't see or touch another's, a second tap sends nothing twice, and a forged webhook is refused.
+1. 81 tests with a real Postgres and Redis and an in-memory Kafka. A provider that keeps failing, a message that arrives twice, a consumer that dies while sending, a lost ticket, a message that has become useless during an outage, wrong codes, bad settings, and the exact requests that Resend, Twilio, Claude and the push services get. For the accounts: nobody is written to before their yes, a stop counts for a message that is already waiting, one account can't see or touch another's, a second tap sends nothing twice, and a forged webhook is refused.
 2. The files in `deploy/` start the whole service, and a real browser asks for a code, sends a message, switches email off, watches the DLQ, puts the message back, opens a demo account, answers an invitation and stops it again. `e2e/frames_test.py` looks at all 64 pictures of the flight and presses every button, on a laptop and a phone size. Then `e2e/kill_test.py` kills Kafka and sends 100 messages, starts it again, sends 200 more and kills the app halfway. All 300 have to arrive.
 
 The workflow "Load test" runs only when somebody starts it. 50 callers hand in 5,000 messages at the same moment, `e2e/load_test.py` measures how fast they get their 202, and then counts in Postgres that none is missing.
@@ -138,7 +139,8 @@ No test sends a real email, text or push. That needs keys.
 
 ## What it promises, and what it doesn't
 
-- As long as Postgres has it, an accepted notification ends as `SENT`, or as `DLQ` where you can see it. Losing Kafka or the app in the middle doesn't change that. Losing the Postgres disk does, so back it up.
+- As long as Postgres has it, an accepted notification ends as `SENT`, as `DLQ` where you can see it, or as `EXPIRED` if the caller said how long it is of use and an outage took longer. Losing Kafka or the app in the middle doesn't change that. Losing the Postgres disk does, so back it up.
+- A message that is being sent at the moment it expires may still arrive a few seconds late.
 - A duplicate message from Kafka is not sent twice.
 - It is **not** exactly-once. If a provider sends a message and we never hear the yes, because we died or the answer took over 10 seconds, the message is sent again. For email, Resend recognises the id and drops the second one. Twilio has nothing like that, so one person could get the same text twice.
 - One SMS is one paid text: 160 characters, or 70 with emoji or special letters. Longer ones are refused.
