@@ -135,6 +135,14 @@ Every push runs two jobs on GitHub:
 
 The workflow "Load test" runs only when somebody starts it. 50 callers hand in 5,000 messages at the same moment, `e2e/load_test.py` measures how fast they get their 202, and then counts in Postgres that none is missing.
 
+| 30 December 2026, one GitHub machine with 4 cores for everything | |
+|---|---|
+| Accepted | 5,000 of 5,000, all of them in Postgres |
+| Speed | 525 a second, from 50 callers |
+| Answer time | half within 81 ms, 95% within 195 ms, 99% within 266 ms |
+
+This is how fast it takes messages in. How fast they go out is set by the limits of the email, text and push companies.
+
 No test sends a real email, text or push. That needs keys.
 
 ## What it promises, and what it doesn't
