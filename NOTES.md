@@ -19,7 +19,7 @@ Done:
 Still to do, in this order:
 
 - [ ] Both jobs green on the branch (the tests can only run on GitHub, or on a computer with Java 25 and Docker)
-- [ ] Run the workflow "Load test" on the branch. Before the change the longest wait in the outbox was 2617 ms at 428 messages a second. Put both numbers into the README
+- [x] Load test: the longest wait in the outbox was 2617 ms (428 messages a second) and is 380 ms now (649 a second). In the README
 - [ ] Merge `code-review` into `main`
 - [ ] When Netlify has credits again: put the folder `web/` up once more, because the page shows pieces of the code and three of them have changed
 

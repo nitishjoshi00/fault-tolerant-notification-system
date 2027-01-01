@@ -14,6 +14,15 @@ os.makedirs(here + '/pictures', exist_ok=True)
 LAST = 63
 
 
+def until(page, words, timeout=30000):
+    """Waits until this is true on the page. Playwright's own wait_for_function builds code from a string inside the page,
+    and our security policy forbids that to everybody."""
+    end = time.monotonic() + timeout / 1000
+    while not page.evaluate(words):
+        assert time.monotonic() < end, f'waited in vain for: {words}'
+        page.wait_for_timeout(100)
+
+
 def look(page, w=480):
     im = Image.open(io.BytesIO(page.screenshot(type='jpeg', quality=80))).convert('RGB')
     return im.resize((w, round(im.height * w / im.width)))
@@ -21,13 +30,13 @@ def look(page, w=480):
 
 def flight(page, name):
     """All 64 pictures: each one has to load, show something, and sit close to the one before."""
-    page.wait_for_function("document.querySelector('#stage').classList.contains('full')", timeout=120000)
+    until(page, "document.querySelector('#stage').classList.contains('full')", timeout=120000)
     assert page.evaluate('Gate.cabin.debug().loaded') == LAST + 1, 'some pictures of the flight are missing'
     page.evaluate("document.querySelector('.hello').style.display = document.querySelector('.shade').style.display = 'none'; document.querySelectorAll('.say').forEach(e => e.style.display = 'none')")
     shots, jumps = [], []
     for i in range(LAST + 1):
         page.evaluate(f'Gate.cabin.jump({i} / {LAST})')
-        page.wait_for_function(f"(() => {{ const d = Gate.cabin.debug(); return {i} === 0 || {i} === {LAST} || d.cached.includes({i}) && d.clear === 1; }})()", timeout=20000)
+        until(page, f"(() => {{ const d = Gate.cabin.debug(); return {i} === 0 || {i} === {LAST} || d.cached.includes({i}) && d.clear === 1; }})()", timeout=20000)
         page.wait_for_timeout(60)
         shots.append(look(page, 240))
         now = np.asarray(shots[-1], dtype=float)
@@ -67,13 +76,13 @@ def glide(page, name):
     page.evaluate('scrollTo(0, 200)')
     page.wait_for_timeout(200)
     page.evaluate('scrollTo(0, 0)')
-    page.wait_for_function('Gate.cabin.debug().at === 0')
-    page.wait_for_function('Gate.cabin.debug().reel', timeout=60000)  # the small copies of all 64 pictures
+    until(page, 'Gate.cabin.debug().at === 0')
+    until(page, 'Gate.cabin.debug().reel', timeout=60000)  # the small copies of all 64 pictures
     moves = page.evaluate(GLIDE)
     stopped = sum(m < .002 for m in moves) / len(moves)
     print(f'{name}: the camera stood still in {stopped:.0%} of {len(moves)} frames of a slow scroll')
     assert stopped < .1, f'{name}: the flight stops at every picture'
-    page.wait_for_function('Number.isInteger(Gate.cabin.debug().at)', timeout=15000)  # it comes to rest on a whole picture, the sharpest place
+    until(page, 'Number.isInteger(Gate.cabin.debug().at)', timeout=15000)  # it comes to rest on a whole picture, the sharpest place
 
 
 CONTRAST = """() => { // words on a plain background in the sections that change their colours. 4.5 to 1, and 3 to 1 for large words
@@ -104,7 +113,7 @@ def uncovered(page, name):
         found.update(page.evaluate(COVERED))
         y += step
     page.evaluate("scrollTo(0, document.querySelector('#cabin').offsetTop)")
-    page.wait_for_function("document.querySelector('#stage').dataset.at === 'cabin'")
+    until(page, "document.querySelector('#stage').dataset.at === 'cabin'")
     page.wait_for_timeout(900)
     found.update(page.evaluate(COVERED))
     assert not found, f'{name}: covered buttons: {found}'
@@ -167,7 +176,7 @@ def cabin(page, name):
 def boards(page, name):
     """Pull the plug halfway: one side forgets, the other carries on."""
     page.locator('.boards').scroll_into_view_if_needed()
-    page.wait_for_function('Gate.why.state.b >= 3', timeout=30000)
+    until(page, 'Gate.why.state.b >= 3', timeout=30000)
     page.locator('#plug').click()
     rows = lambda side: page.locator('.board').nth(side).locator('.flap-row')
     for i in range(8):
@@ -182,8 +191,8 @@ def boards(page, name):
 def route(page, name):
     """The map plays by itself, stops where somebody clicks, and every stop says what it does. Its code can be opened."""
     page.evaluate("scrollTo(0, document.querySelector('.route').getBoundingClientRect().top + scrollY - 60)")
-    page.wait_for_function('Gate.map.state.riding', timeout=10000)
-    page.wait_for_function("Gate.map.state.now === 'app'", timeout=30000)
+    until(page, 'Gate.map.state.riding', timeout=10000)
+    until(page, "Gate.map.state.now === 'app'", timeout=30000)
     page.wait_for_timeout(1800)  # on a phone the camera is still moving
     spot = page.evaluate("(() => { const r = document.querySelector('[data-stop=table] .shell').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()")
     page.touchscreen.tap(*spot) if name == 'phone' else page.mouse.click(*spot)
@@ -367,7 +376,7 @@ def hall(page, name):
     top, vh = page.evaluate("[document.querySelector('#floor').offsetTop, innerHeight]")
     for i in range(9):
         page.evaluate(f'scrollTo(0, {top} + {vh} * {i * .9 + .3})')
-        page.wait_for_function(f'Gate.hall.step === {i}')
+        until(page, f'Gate.hall.step === {i}')
         expect(page.locator('.steps-text article.on')).to_have_count(1)
         page.wait_for_timeout(3500)
         page.screenshot(path=f'{here}/pictures/{name}-hall-{i}.png')
@@ -404,7 +413,7 @@ with sync_playwright() as p:
         glide(page, name)
         uncovered(page, name)
         page.evaluate("scrollTo(0, document.querySelector('#cabin').offsetTop)")
-        page.wait_for_function("document.querySelector('#stage').dataset.at === 'cabin'")
+        until(page, "document.querySelector('#stage').dataset.at === 'cabin'")
         cabin(page, name)
         boards(page, name)
         devices(page, name)
