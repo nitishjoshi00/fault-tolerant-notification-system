@@ -1,9 +1,10 @@
+# The password is in this file, so the three ports below only answer to this computer and not to the whole Wi-Fi.
 services:
   kafka:
     image: confluentinc/cp-kafka:8.4.1
     container_name: kafka
     ports:
-      - "9092:9092"
+      - "127.0.0.1:9092:9092"
     environment:
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
@@ -22,7 +23,7 @@ services:
     image: postgres:16
     container_name: notification-db
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     environment:
       POSTGRES_DB: notificationdb
       POSTGRES_USER: nitish
@@ -35,7 +36,7 @@ services:
     image: redis:7-alpine
     container_name: notification-redis
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
 
   # The app itself is optional: `docker compose --profile app up --build` runs everything.
   # Without the profile you get Kafka, Postgres and Redis, and start the app from your IDE.

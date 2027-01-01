@@ -4,8 +4,15 @@
 		X-Content-Type-Options nosniff
 		Referrer-Policy strict-origin-when-cross-origin
 		X-Frame-Options DENY
+		# Only our own files run on our pages. The hash is the one line of script in index.html. If that line changes,
+		# the browser refuses it and e2e/frames_test.py fails, so the two can't drift apart.
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-tuKxepGvAh6qnuGWCsoXW2bIBKT+51CzedYRqUyY/PE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+		# After the first visit a browser doesn't even try without https.
+		Strict-Transport-Security "max-age=31536000"
 	}
-	# Metrics are for us, not for visitors.
+	# Metrics are for us, not for visitors. They are on a port of their own that isn't open to the outside, see
+	# MANAGEMENT_SERVER_PORT. This line alone was not enough: Caddy doesn't see /actuator;x/prometheus as the same
+	# address, and Spring does.
 	respond /actuator/* 404
 	reverse_proxy app:8080
 }

@@ -23,6 +23,7 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
       KAFKA_SERVERS: kafka:19092
       REDIS_HOST: redis
+      MANAGEMENT_SERVER_PORT: "9090"
       ADMIN_KEY: ${ADMIN_KEY:?set ADMIN_KEY in .env}
       SITE_URL: ${SITE_URL:-https://${SITE}}
       VERIFY_ENABLED: "true"

@@ -53,7 +53,8 @@ public class DeliveryService {
             log.info("Notification {} is too late to be of use, not sending it", id);
             return;
         }
-        if (notifications.claim(id, claimSeconds) == 0) {
+        UUID claim = UUID.randomUUID();
+        if (notifications.claim(id, claim, claimSeconds) == 0) {
             finishedOrBusy(id);
             return;
         }
@@ -63,7 +64,7 @@ public class DeliveryService {
             receivers.checkStillYes(notification);
             receipt = router.route(notification);
         } catch (RuntimeException e) {
-            ledger.failed(notification, e, millisSince(start));
+            ledger.failed(notification, claim, e, millisSince(start));
             if (e instanceof AddressGoneException) {
                 bounces.gone(notification, e.getMessage());
             }

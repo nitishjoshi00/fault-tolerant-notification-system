@@ -6,7 +6,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionOperations;
 
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -27,30 +27,42 @@ public class OutboxRelay {
 
     private final OutboxRepository outbox;
     private final NotificationProducer producer;
+    private final TransactionOperations transaction;
 
-    public OutboxRelay(OutboxRepository outbox, NotificationProducer producer) {
+    public OutboxRelay(OutboxRepository outbox, NotificationProducer producer, TransactionOperations transaction) {
         this.outbox = outbox;
         this.producer = producer;
+        this.transaction = transaction;
     }
 
+    /** Batch after batch until nothing is waiting. With one batch for each round, a rush piled up behind a fixed speed. */
     @Scheduled(fixedDelayString = "${app.outbox.every-ms}")
-    @Transactional
     public void publishWaiting() {
+        Integer sent;
+        do {
+            // Not @Transactional: Spring's proxy doesn't see a call from inside the same class, so it would do nothing here.
+            sent = transaction.execute(status -> publishBatch());
+        } while (sent != null && sent == BATCH);
+    }
+
+    /** Returns how many tickets Kafka has confirmed. */
+    private int publishBatch() {
         List<OutboxMessage> batch = outbox.lockNextBatch(BATCH);
         if (batch.isEmpty()) {
-            return;
+            return 0;
         }
         try {
             CompletableFuture<?>[] confirmations = batch.stream().map(producer::send).toArray(CompletableFuture[]::new);
             CompletableFuture.allOf(confirmations).get(5, TimeUnit.SECONDS);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            return;
+            return 0;
         } catch (Exception e) {
             log.warn("Kafka did not confirm {} tickets, they stay in the outbox: {}", batch.size(), e.toString());
-            return;
+            return 0;
         }
         outbox.markPublished(batch.stream().map(OutboxMessage::getId).toList());
+        return batch.size();
     }
 
     @Scheduled(cron = "0 30 3 * * *")

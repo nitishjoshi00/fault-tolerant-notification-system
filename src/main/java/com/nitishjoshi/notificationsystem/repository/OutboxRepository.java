@@ -20,6 +20,15 @@ public interface OutboxRepository extends JpaRepository<OutboxMessage, Long> {
             """)
     List<OutboxMessage> lockNextBatch(int max);
 
+    long countByPublishedAtIsNull();
+
+    /** In seconds, 0 if nothing is waiting. */
+    @Query(nativeQuery = true, value = """
+            select cast(coalesce(extract(epoch from now() - min(created_at)), 0) as double precision)
+              from outbox where published_at is null
+            """)
+    double ageOfOldestWaiting();
+
     @Transactional
     @Modifying(clearAutomatically = true)
     @Query(nativeQuery = true, value = "update outbox set published_at = now() where id in (:ids)")

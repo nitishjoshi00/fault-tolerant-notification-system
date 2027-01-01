@@ -12,6 +12,7 @@ import com.nitishjoshi.notificationsystem.service.ChannelRouter;
 import com.nitishjoshi.notificationsystem.service.DeliveryService;
 import com.nitishjoshi.notificationsystem.service.Rescuer;
 import com.jayway.jsonpath.JsonPath;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
 import org.apache.kafka.common.serialization.StringDeserializer;
@@ -85,6 +86,9 @@ class NotificationPipelineTest extends RealStack {
 
     @Autowired
     JdbcTemplate jdbc;
+
+    @Autowired
+    MeterRegistry metrics;
 
     @MockitoSpyBean
     NotificationProducer producer;
@@ -193,7 +197,7 @@ class NotificationPipelineTest extends RealStack {
         assertThat(jdbc.queryForObject("select count(*) from audit_log where action = 'EXPIRED' and notification_id = ?",
                 Integer.class, id)).isEqualTo(1);
         // It is finished: no consumer can take it, and it doesn't count as lost.
-        assertThat(repository.claim(id, 3)).isZero();
+        assertThat(repository.claim(id, UUID.randomUUID(), 3)).isZero();
         assertThat(repository.markDead(id)).isZero();
     }
 
@@ -282,7 +286,7 @@ class NotificationPipelineTest extends RealStack {
     void aConsumerThatDiesWhileSendingIsReplaced() {
         UUID id = rowWithoutATicket();
         // This consumer took the message for 3 seconds and was never heard of again.
-        assertThat(repository.claim(id, 3)).isEqualTo(1);
+        assertThat(repository.claim(id, UUID.randomUUID(), 3)).isEqualTo(1);
 
         kafkaTemplate.send("notifications.push", id.toString(), id.toString());
 
@@ -293,15 +297,47 @@ class NotificationPipelineTest extends RealStack {
     }
 
     @Test
+    void aConsumerThatComesBackTooLateCannotGiveAwayTheClaimOfTheNextOne() {
+        UUID id = rowWithoutATicket();
+        UUID slow = UUID.randomUUID();
+        UUID next = UUID.randomUUID();
+        assertThat(repository.claim(id, slow, 1)).isEqualTo(1);
+        await().atMost(Duration.ofSeconds(5)).until(() -> repository.claim(id, next, 60) == 1);
+
+        // The first one wakes up and reports a failure, while the second one is in the middle of sending.
+        repository.markFailed(id, slow, "timeout");
+
+        assertThat(repository.findById(id).orElseThrow().getStatus()).isEqualTo(NotificationStatus.PROCESSING);
+        assertThat(repository.claim(id, UUID.randomUUID(), 60)).isZero();
+        // The second one may give back its own.
+        repository.markFailed(id, next, "timeout");
+        assertThat(repository.findById(id).orElseThrow().getRetryCount()).isEqualTo(2);
+        assertThat(repository.claim(id, UUID.randomUUID(), 60)).isEqualTo(1);
+    }
+
+    @Test
     void ticketsStayInTheOutboxWhileKafkaIsAway() throws Exception {
         doReturn(CompletableFuture.failedFuture(new IOException("no broker"))).when(producer).send(any());
         UUID id = submit("sam@example.com", "EMAIL", "Written while Kafka was away");
 
         await().during(Duration.ofSeconds(1)).atMost(Duration.ofSeconds(2)).untilAsserted(() -> assertThat(jdbc.queryForObject(
                 "select count(*) from outbox where notification_id = ? and published_at is null", Long.class, id)).isEqualTo(1));
+        assertThat(metrics.get("notifications.outbox.waiting").gauge().value()).isPositive();
+        assertThat(metrics.get("notifications.outbox.oldest.seconds").gauge().value()).isGreaterThan(0.9);
         doCallRealMethod().when(producer).send(any());
 
         awaitStatus(id, NotificationStatus.SENT);
+    }
+
+    /** Postgres makes no index for a foreign key by itself. Without one, deleting a row reads the whole other table. */
+    @Test
+    void everyForeignKeyHasAnIndex() {
+        assertThat(jdbc.queryForList("""
+                select c.conrelid::regclass || '.' || a.attname
+                  from pg_constraint c join pg_attribute a on a.attrelid = c.conrelid and a.attnum = c.conkey[1]
+                 where c.contype = 'f' and not exists (
+                       select 1 from pg_index i where i.indrelid = c.conrelid and i.indkey[0] = c.conkey[1])
+                """, String.class)).isEmpty();
     }
 
     @Test
