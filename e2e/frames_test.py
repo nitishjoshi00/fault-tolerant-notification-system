@@ -230,6 +230,16 @@ def route(page, name):
     print(f'{name}: the route map ok')
 
 
+def weak_words(page):
+    """The colours change slowly, and slower still on a busy machine. Words are weak if they still are after 8 seconds."""
+    for _ in range(40):
+        weak = page.evaluate(CONTRAST)
+        if not weak:
+            break
+        page.wait_for_timeout(200)
+    return weak
+
+
 def night(page, name):
     """The switch turns the whole page dark, the choice stays, and the words can still be read."""
     page.evaluate('scrollTo(0, 0)')
@@ -238,7 +248,7 @@ def night(page, name):
     page.wait_for_timeout(1200)
     page.screenshot(path=f'{here}/pictures/{name}-night-top.png')
     assert page.evaluate("document.documentElement.classList.contains('night') && localStorage.light === 'night'")
-    weak = page.evaluate(CONTRAST)
+    weak = weak_words(page)
     assert not weak, f'{name}: hard to read at night: {weak}'
     for part in ('#why', '#devices', '.route', '#yours', '#proof', '.last'):
         page.evaluate(f"scrollTo(0, document.querySelector('{part}').getBoundingClientRect().top + scrollY - 40)")
@@ -250,7 +260,7 @@ def night(page, name):
     page.locator('#light').click()
     assert page.evaluate("!document.documentElement.classList.contains('night') && document.querySelector('.last .plate').getAttribute('src') === 'img/end.webp'")
     page.wait_for_timeout(900)
-    weak = page.evaluate(CONTRAST)
+    weak = weak_words(page)
     assert not weak, f'{name}: hard to read by day: {weak}'
     print(f'{name}: day and night ok')
 
