@@ -20,7 +20,7 @@ services:
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
       CLUSTER_ID: 5L6g3nShT-eMCtK--X86sw
   postgres:
-    image: postgres:16
+    image: postgres:19
     container_name: notification-db
     ports:
       - "127.0.0.1:5432:5432"
