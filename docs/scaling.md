@@ -4,7 +4,7 @@ Not built. This is what I would change, and what would make me do it.
 
 **A provider that is away for ten minutes.** Four tries take 14 seconds. After that everything for this provider lands on the DLQ, and a person has to press "send again". For a longer outage I would stop taking tickets from the topic while the breaker is open (Spring Kafka can pause a listener) and go on when it closes. The messages then wait in Kafka, use up no tries, and nobody has to get up at night. This is the first thing I would build.
 
-**Losing Postgres.** This is the one part that everything needs. If its disk dies today, the messages of that day are gone up to the last backup, and until it is back nothing is accepted. A second Postgres that gets every change as it happens (a hot standby, with synchronous replication) and takes over by itself closes that gap. A managed database, such as RDS with Multi-AZ, does the same for money.
+**Losing Postgres.** This is the one part that everything needs. If its disk dies today, the messages of that day are gone up to the last backup, and until it is back nothing is accepted. (If it is only away for a while, nothing is lost: see `DatabaseAway`.) A second Postgres that gets every change as it happens (a hot standby, with synchronous replication) and takes over by itself closes that gap. A managed database, such as RDS with Multi-AZ, does the same for money.
 
 **Losing a Kafka broker.** Three brokers, `replication.factor=3`, `min.insync.replicas=2`. The producer already uses `acks=all`, so a confirmed ticket is then on two machines at least. The outbox covers the minutes when Kafka is away.
 

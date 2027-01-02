@@ -3,6 +3,7 @@ package com.nitishjoshi.notificationsystem.service;
 import com.nitishjoshi.notificationsystem.config.AppSettings;
 import com.nitishjoshi.notificationsystem.model.NotificationChannel;
 import org.springframework.dao.DataAccessException;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 
@@ -49,7 +50,7 @@ public class UsageLimits {
             }
         } catch (DataAccessException e) {
             // The opposite choice from RateLimiter: with no counter there is no cap, and a cap protects money.
-            throw new LimitReachedException("Can't check the limits right now, try again in a minute");
+            throw cannotCount(e);
         }
     }
 
@@ -69,7 +70,7 @@ public class UsageLimits {
                 throw new LimitReachedException("No more drafts this month. You can still write it yourself");
             }
         } catch (DataAccessException e) {
-            throw new LimitReachedException("Can't check the limits right now, try again in a minute");
+            throw cannotCount(e);
         }
     }
 
@@ -92,7 +93,7 @@ public class UsageLimits {
                 throw new LimitReachedException(refusal);
             }
         } catch (DataAccessException e) {
-            throw new LimitReachedException("Can't check the limits right now, try again in a minute");
+            throw cannotCount(e);
         }
     }
 
@@ -111,6 +112,11 @@ public class UsageLimits {
         } catch (UnknownHostException e) {
             return ip;
         }
+    }
+
+    /** Not the caller's fault, so not a 429: ApiErrors makes a 503 of it. */
+    private static DataAccessResourceFailureException cannotCount(DataAccessException e) {
+        return new DataAccessResourceFailureException("Redis is away, so the limits can't be checked", e);
     }
 
     private long count(String key, int amount, Duration keep) {

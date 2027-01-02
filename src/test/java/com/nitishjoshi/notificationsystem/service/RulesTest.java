@@ -1,12 +1,18 @@
 package com.nitishjoshi.notificationsystem.service;
 
 import com.nitishjoshi.notificationsystem.model.Notification;
+import com.nitishjoshi.notificationsystem.provider.RetryableDeliveryException;
 import com.nitishjoshi.notificationsystem.provider.SimulatedDraftWriter;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.orm.jpa.JpaSystemException;
+import org.springframework.transaction.CannotCreateTransactionException;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.sql.SQLException;
+import java.sql.SQLTransientConnectionException;
 import java.util.Map;
 
 import static com.nitishjoshi.notificationsystem.model.NotificationChannel.EMAIL;
@@ -114,5 +120,18 @@ class RulesTest {
         assertThat(writer.write("tell the team the new kit is here, 20 euro").channel()).isEqualTo(PUSH);
         assertThat(writer.write("x ".repeat(100)).channel()).isEqualTo(EMAIL);
         assertThat(writer.write("Remind them to bring 2 euro").text()).isEqualTo("Bring 2 euro.");
+    }
+
+    @Test
+    void aDatabaseThatIsAwayIsNotTheSameAsAWrongQuery() {
+        assertThat(DatabaseAwayException.isReasonOf(new CannotCreateTransactionException("x",
+                new SQLTransientConnectionException("timed out")))).isTrue();
+        assertThat(DatabaseAwayException.isReasonOf(new JpaSystemException(new RuntimeException(
+                new SQLException("terminating connection", "57P01"))))).isTrue();
+        assertThat(DatabaseAwayException.isReasonOf(new JpaSystemException(new RuntimeException(
+                new SQLException("Connection is closed"))))).isTrue();
+        assertThat(DatabaseAwayException.isReasonOf(new DataIntegrityViolationException("x",
+                new SQLException("duplicate key", "23505")))).isFalse();
+        assertThat(DatabaseAwayException.isReasonOf(new RetryableDeliveryException("Twilio did not answer"))).isFalse();
     }
 }

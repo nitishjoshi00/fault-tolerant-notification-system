@@ -83,9 +83,9 @@ window.Gate.CODE = {
  "belts": {
   "title": "One listener for each belt",
   "file": "src/main/java/com/nitishjoshi/notificationsystem/kafka/NotificationConsumer.java",
-  "from": 20,
-  "to": 28,
-  "code": "@WithRetries\n@KafkaListener(topics = Topics.EMAIL, groupId = \"email-senders\", concurrency = \"${app.kafka.partitions}\")\npublic void email(String message) {\n    deliveryService.deliver(UUID.fromString(message));\n}\n\n@WithRetries\n@KafkaListener(topics = Topics.SMS, groupId = \"sms-senders\", concurrency = \"${app.kafka.partitions}\")\npublic void sms(String message) {",
+  "from": 21,
+  "to": 29,
+  "code": "@WithRetries\n@KafkaListener(topics = Topics.EMAIL, groupId = \"email-senders\", concurrency = \"${app.kafka.partitions}\")\npublic void email(String message) {\n    orWait(() -> deliveryService.deliver(UUID.fromString(message)));\n}\n\n@WithRetries\n@KafkaListener(topics = Topics.SMS, groupId = \"sms-senders\", concurrency = \"${app.kafka.partitions}\")\npublic void sms(String message) {",
   "notes": [
    [
     1,

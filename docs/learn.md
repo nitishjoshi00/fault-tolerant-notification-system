@@ -95,6 +95,10 @@ Break it: take the line `claimed_by = :claim` out of `markFailed` and run the te
 **Question:** Did you find a security problem?
 **Answer:** The metrics were meant to be private. The proxy refused `/actuator/*`, but it let `/actuator;x/prometheus` through, and Spring ignores what comes after a semicolon. Two programs read the same address in two ways. Now the metrics have a port of their own that isn't open to the outside at all.
 
+**Question:** Postgres is away for a few minutes. What happens to the messages that are on their way?
+**Answer:** The consumers keep them and ask every two seconds until Postgres is back. Before, each of them used up its four tries against a dead database and ended on the DLQ, although no provider had done anything wrong. One message with a problem steps aside, but a problem of everybody makes the whole line wait.
+**Then they ask:** How do you tell the two apart? **Answer:** By what the database driver says inside of the exception. Spring turns the same broken connection into different exceptions, depending on the moment. Read `DatabaseAwayException.isReasonOf`.
+
 ## Quick ones
 - **Why Kafka and not RabbitMQ?** RabbitMQ would do this job too, and has delayed retries through plugins or TTL queues. I wanted Kafka's log: messages stay after they are read, so I can replay them, and consumer groups scale by partition.
 - **What is a rebalance?** Consumers join or leave a group and Kafka shares the partitions out again. A message in progress can be delivered a second time, and the claim catches it.

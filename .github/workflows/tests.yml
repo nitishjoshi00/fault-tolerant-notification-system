@@ -76,7 +76,7 @@ jobs:
       - name: Look at every picture and press every button
         run: python3 e2e/frames_test.py http://localhost
 
-      - name: Kill Kafka, then the app, with messages on the way
+      - name: Kill Kafka, Redis, Postgres and the app, with messages on the way
         run: python3 e2e/kill_test.py http://localhost
 
       - name: Logs
