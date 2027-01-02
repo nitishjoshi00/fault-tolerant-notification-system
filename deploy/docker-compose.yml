@@ -62,7 +62,7 @@ services:
       retries: 30
 
   redis:
-    image: redis:7-alpine
+    image: redis:8-alpine
     restart: unless-stopped
     # Written to disk every second, so a restart doesn't reset the spending caps.
     command: ["redis-server", "--appendonly", "yes"]
