@@ -2,7 +2,7 @@
 
 Start here when work goes on. Say: "read NOTES.md in the Kafka project and continue".
 
-## Code review, started on 1 January 2027, on the branch `code-review`
+## Code review, 1 January 2027, finished and on `main`
 
 The plan: audit and refactor, security, performance, automated tests. The page doesn't change. Nothing goes to Netlify until there are credits again.
 
@@ -18,9 +18,9 @@ Done:
 
 Still to do, in this order:
 
-- [ ] Both jobs green on the branch (the tests can only run on GitHub, or on a computer with Java 25 and Docker)
+- [x] Both jobs green (the tests can only run on GitHub, or on a computer with Java 25 and Docker)
 - [x] Load test: the longest wait in the outbox was 2617 ms (428 messages a second) and is 380 ms now (649 a second). In the README
-- [ ] Merge `code-review` into `main`
+- [x] Merged into `main`
 - [ ] When Netlify has credits again: put the folder `web/` up once more, because the page shows pieces of the code and three of them have changed
 
 Ideas for later are in `docs/scaling.md`. The first one, for a provider that is away for ten minutes, is the most useful.
