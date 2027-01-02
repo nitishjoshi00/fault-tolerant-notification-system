@@ -1,9 +1,8 @@
 package com.nitishjoshi.notificationsystem.kafka;
 
+import com.nitishjoshi.notificationsystem.service.DatabaseAwayException;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.kafka.retrytopic.RetryTopicConfigurationSupport;
-import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.util.backoff.FixedBackOff;
 
 /**
@@ -19,7 +18,7 @@ public class DatabaseAway extends RetryTopicConfigurationSupport {
     @Override
     protected void configureBlockingRetries(BlockingRetriesConfigurer blockingRetries) {
         blockingRetries
-                .retryOn(DataAccessResourceFailureException.class, CannotCreateTransactionException.class)
+                .retryOn(DatabaseAwayException.class)
                 .backOff(new FixedBackOff(2000, FixedBackOff.UNLIMITED_ATTEMPTS));
     }
 }

@@ -35,7 +35,9 @@ def send(count, name):
 def refuses(what):
     """While something is away that is needed to accept a message, the caller hears so quickly: 503, and not a 500 after half a minute."""
     status, took = send_one(f'while-{what}-is-away', 1)
-    assert status == 503 and took < 8, f'{what} is away: {status} after {took:.1f} s'
+    if status != 503 or took > 8:
+        said = [line for line in docker('logs', '--tail', '400', 'app').split('\n') if 'xception' in line and '\tat ' not in line]
+        raise SystemExit(f'{what} is away: {status} after {took:.1f} s\n' + '\n'.join(said[-12:]))
     return f'a new message gets a {status} after {took:.1f} s'
 
 

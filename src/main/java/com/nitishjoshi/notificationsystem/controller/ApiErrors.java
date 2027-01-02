@@ -1,18 +1,19 @@
 package com.nitishjoshi.notificationsystem.controller;
 
 import com.nitishjoshi.notificationsystem.provider.DraftWriter.NoDraftException;
+import com.nitishjoshi.notificationsystem.service.DatabaseAwayException;
 import com.nitishjoshi.notificationsystem.service.NotThereException;
 import com.nitishjoshi.notificationsystem.service.NotificationService.KeyReusedException;
 import com.nitishjoshi.notificationsystem.service.UsageLimits.LimitReachedException;
 import com.nitishjoshi.notificationsystem.service.Verifications.NotVerifiedException;
-import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
-import org.springframework.transaction.CannotCreateTransactionException;
+import org.springframework.transaction.TransactionException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -67,9 +68,12 @@ public class ApiErrors extends ResponseEntityExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "That was saved a moment ago");
     }
 
-    /** Postgres or Redis is away. Nothing was accepted, so the caller may simply try again. */
-    @ExceptionHandler({DataAccessResourceFailureException.class, CannotCreateTransactionException.class})
-    public ProblemDetail unavailable() {
+    /** Postgres or Redis is away. The caller did nothing wrong and may simply try again, best with an Idempotency-Key. */
+    @ExceptionHandler({DataAccessException.class, TransactionException.class})
+    public ProblemDetail unavailable(RuntimeException e) {
+        if (!DatabaseAwayException.isReasonOf(e)) {
+            throw e; // a mistake of ours, and that is a 500
+        }
         return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, "Something here is down. Try again in a minute.");
     }
 

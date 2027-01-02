@@ -1,5 +1,6 @@
 package com.nitishjoshi.notificationsystem.kafka;
 
+import com.nitishjoshi.notificationsystem.service.DatabaseAwayException;
 import com.nitishjoshi.notificationsystem.service.DeliveryService;
 import org.springframework.kafka.annotation.DltHandler;
 import org.springframework.kafka.annotation.KafkaListener;
@@ -20,23 +21,32 @@ public class NotificationConsumer {
     @WithRetries
     @KafkaListener(topics = Topics.EMAIL, groupId = "email-senders", concurrency = "${app.kafka.partitions}")
     public void email(String message) {
-        deliveryService.deliver(UUID.fromString(message));
+        orWait(() -> deliveryService.deliver(UUID.fromString(message)));
     }
 
     @WithRetries
     @KafkaListener(topics = Topics.SMS, groupId = "sms-senders", concurrency = "${app.kafka.partitions}")
     public void sms(String message) {
-        deliveryService.deliver(UUID.fromString(message));
+        orWait(() -> deliveryService.deliver(UUID.fromString(message)));
     }
 
     @WithRetries
     @KafkaListener(topics = Topics.PUSH, groupId = "push-senders", concurrency = "${app.kafka.partitions}")
     public void push(String message) {
-        deliveryService.deliver(UUID.fromString(message));
+        orWait(() -> deliveryService.deliver(UUID.fromString(message)));
     }
 
     @DltHandler
     public void dead(String message) {
-        deliveryService.giveUp(message);
+        orWait(() -> deliveryService.giveUp(message));
+    }
+
+    /** Gives the one failure that isn't the message's fault a name of its own. DatabaseAway says what happens then. */
+    private static void orWait(Runnable work) {
+        try {
+            work.run();
+        } catch (RuntimeException e) {
+            throw DatabaseAwayException.isReasonOf(e) ? new DatabaseAwayException(e) : e;
+        }
     }
 }
