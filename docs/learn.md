@@ -1,6 +1,6 @@
 # Learning this project
 
-Eleven steps, about 40 minutes each. For every step: read the file, break it, then say the answer out loud without looking.
+Twelve steps, about 40 minutes each. For every step: read the file, break it, then say the answer out loud without looking.
 
 ## 1. The trip of one message
 Read `NotificationController`, then `NotificationConsumer`.
@@ -79,6 +79,21 @@ Read `Mailings.send`, `NotificationService.requeueMailing` and `HookSignatures`.
 **Answer:** Twilio calls my webhook. I check the signature, because anybody could call that address, set the message to BOUNCED, and send nothing more to a number that doesn't exist.
 **Question:** You let an AI write to people?
 **Answer:** It writes a draft and can't send. It never sees names or addresses. Every time, date, number and link that the person didn't type is marked, and a plain regular expression does that check, not another AI.
+
+## 12. What a review of my own code found
+Read `NotificationRepository.markFailed`, `OutboxRelay.publishWaiting`, `V7__claim_owner_and_outbox_index.sql` and `Gauges`.
+Break it: take the line `claimed_by = :claim` out of `markFailed` and run the tests.
+**Question:** Tell me about a bug that only happens when two things go wrong at once.
+**Answer:** A consumer claims a message, and then it hangs for longer than its 13 seconds, for example because Java is cleaning up its memory. A second consumer takes over and starts sending. Then the first one wakes up and reports "failed", and that used to release the claim of the second. A third consumer could send the same text again. Now every claim has an id, and you can only give back your own. The general name for that is a fencing token.
+**Question:** How do you find a slow query before your users do?
+**Answer:** The cleanup every night deletes old messages, and their tickets in the outbox go with them. Postgres doesn't make an index for a foreign key by itself, so for each deleted message it read the whole outbox. With 200,000 rows, deleting 2,000 took 16 seconds. With an index it takes 16 milliseconds. A test now asks Postgres for every foreign key without an index.
+**Question:** Where was the bottleneck?
+**Answer:** In the outbox. The API accepted up to 525 messages a second, and the relay moved 100 tickets in each round of 200 milliseconds, so less than 500. In a rush the tickets waited there for seconds. Now it goes on until the outbox is empty.
+**Then they ask:** Why is `publishBatch` not `@Transactional`? **Answer:** Spring puts a proxy around the class, and the annotation only works for calls that come through it. A method that calls another one in the same class goes around the proxy. So I use `TransactionOperations` and say where the transaction begins and ends.
+**Question:** What would you put an alarm on?
+**Answer:** The age of the oldest ticket in the outbox. A thousand waiting tickets can be fine if they leave within a second. One that has waited for a minute means that Kafka or the relay is in trouble.
+**Question:** Did you find a security problem?
+**Answer:** The metrics were meant to be private. The proxy refused `/actuator/*`, but it let `/actuator;x/prometheus` through, and Spring ignores what comes after a semicolon. Two programs read the same address in two ways. Now the metrics have a port of their own that isn't open to the outside at all.
 
 ## Quick ones
 - **Why Kafka and not RabbitMQ?** RabbitMQ would do this job too, and has delayed retries through plugins or TTL queues. I wanted Kafka's log: messages stay after they are read, so I can replay them, and consumer groups scale by partition.

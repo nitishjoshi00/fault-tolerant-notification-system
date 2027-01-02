@@ -1,5 +1,6 @@
 """How much can it take? Many callers hand in messages at the same moment. It measures how fast they get their
-   "202, we have it", and then counts in the database that nothing is missing.
+   "202, we have it" and how long the slowest ticket waited in the outbox for Kafka, and then counts in the
+   database that nothing is missing.
    python3 e2e/load_test.py http://localhost 5000 50"""
 import json, os, subprocess, sys, time, urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -39,12 +40,16 @@ answers, seconds = round_of(count)
 accepted = sum(status == 202 for status, _ in answers)
 times = sorted(t * 1000 for _, t in answers)
 at = lambda share: times[min(len(times) - 1, int(len(times) * share))]
+while sql("select count(*) from outbox where published_at is null"):
+    time.sleep(.5)
+waited = sql(f"select round(1000 * max(extract(epoch from o.published_at - o.created_at))) from outbox o join notifications n on n.id = o.notification_id where n.content='{NAME}'")
 saved = sql(f"select count(*) from notifications where content='{NAME}'")
 report = [
     f'{callers} callers at the same time, {count} messages, on a machine with {os.cpu_count()} cores',
     f'accepted: {accepted} of {count}, saved in Postgres: {saved}',
     f'per second: {count / seconds:.0f}',
     f'answer time: half within {at(.5):.0f} ms, 95% within {at(.95):.0f} ms, 99% within {at(.99):.0f} ms',
+    f'longest wait in the outbox: {waited} ms',
 ]
 print('\n'.join(report))
 if summary := os.environ.get('GITHUB_STEP_SUMMARY'):

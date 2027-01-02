@@ -19,12 +19,17 @@ public interface NotificationRepository extends JpaRepository<Notification, UUID
 
     Optional<Notification> findByIdempotencyKey(String idempotencyKey);
 
-    /** Returns 1 if this consumer may send the notification, 0 if it is finished or somebody else has it. */
+    /**
+     * Returns 1 if this consumer may send the notification, 0 if it is finished or somebody else has it.
+     *
+     * @param claim a new id for every try, so that markFailed can tell whose claim it gives back
+     */
     @Transactional
     @Modifying(clearAutomatically = true)
     @Query(nativeQuery = true, value = """
             update notifications
                set status = 'PROCESSING',
+                   claimed_by = :claim,
                    locked_until = now() + make_interval(secs => :claimSeconds),
                    updated_at = now()
              where id = :id
@@ -32,7 +37,7 @@ public interface NotificationRepository extends JpaRepository<Notification, UUID
                     or (status = 'PROCESSING' and locked_until < now()))
                and (expires_at is null or expires_at > now())
             """)
-    int claim(UUID id, int claimSeconds);
+    int claim(UUID id, UUID claim, int claimSeconds);
 
     /** Returns 1 if this call found the message too late to be of use. Whoever is sending it right now may finish. */
     @Transactional
@@ -56,17 +61,21 @@ public interface NotificationRepository extends JpaRepository<Notification, UUID
             """)
     int markSent(UUID id, String receipt);
 
-    /** Always counts the try. If a duplicate has moved the row to the DLQ in the meantime, it stays there. */
+    /**
+     * Always counts the try, but gives back only its own claim. A consumer that hung for longer than its claim lasts
+     * may report its failure while the next one is already sending, and must not open the door for a third.
+     * If a duplicate has moved the row to the DLQ in the meantime, it stays there.
+     */
     @Transactional
     @Modifying(clearAutomatically = true)
     @Query(nativeQuery = true, value = """
             update notifications
-               set status = case when status = 'PROCESSING' then 'RETRYING' else status end,
-                   retry_count = retry_count + 1, last_error = :error,
-                   locked_until = null, updated_at = now()
+               set status = case when status = 'PROCESSING' and claimed_by = :claim then 'RETRYING' else status end,
+                   locked_until = case when claimed_by = :claim then null else locked_until end,
+                   retry_count = retry_count + 1, last_error = :error, updated_at = now()
              where id = :id and status not in ('SENT', 'BOUNCED')
             """)
-    int markFailed(UUID id, String error);
+    int markFailed(UUID id, UUID claim, String error);
 
     /** SENT stays SENT: a late duplicate on the DLQ must not hide a message that arrived. The same goes for EXPIRED. */
     @Transactional

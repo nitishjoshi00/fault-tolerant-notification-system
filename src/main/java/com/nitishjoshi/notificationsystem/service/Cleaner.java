@@ -2,6 +2,7 @@ package com.nitishjoshi.notificationsystem.service;
 
 import com.nitishjoshi.notificationsystem.config.AppSettings;
 import com.nitishjoshi.notificationsystem.repository.AccountRepository;
+import com.nitishjoshi.notificationsystem.repository.AuditRepository;
 import com.nitishjoshi.notificationsystem.repository.MailingRepository;
 import com.nitishjoshi.notificationsystem.repository.NotificationRepository;
 import com.nitishjoshi.notificationsystem.repository.ReceiverRepository;
@@ -19,18 +20,23 @@ public class Cleaner {
     /** Long enough for a holiday. After that the address is forgotten. */
     private static final int INVITATION_DAYS = 30;
 
+    /** No addresses in there, but a table that only ever grows gets slow one day. */
+    private static final int AUDIT_DAYS = 90;
+
     private final NotificationRepository notifications;
     private final MailingRepository mailings;
     private final AccountRepository accounts;
     private final ReceiverRepository receivers;
+    private final AuditRepository audit;
     private final int keepDays;
 
     public Cleaner(NotificationRepository notifications, MailingRepository mailings, AccountRepository accounts,
-            ReceiverRepository receivers, AppSettings settings) {
+            ReceiverRepository receivers, AuditRepository audit, AppSettings settings) {
         this.notifications = notifications;
         this.mailings = mailings;
         this.accounts = accounts;
         this.receivers = receivers;
+        this.audit = audit;
         this.keepDays = settings.keepDays();
     }
 
@@ -39,5 +45,6 @@ public class Cleaner {
         log.info("Deleted {} notifications, {} mailings and {} demo accounts older than {} days, and {} old invitations",
                 notifications.deleteOlderThan(keepDays), mailings.deleteOlderThan(keepDays),
                 accounts.deleteDemosOlderThan(keepDays), keepDays, receivers.deleteUnanswered(INVITATION_DAYS));
+        audit.deleteOlderThan(AUDIT_DAYS);
     }
 }

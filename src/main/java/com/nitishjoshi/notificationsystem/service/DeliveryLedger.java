@@ -40,10 +40,11 @@ public class DeliveryLedger {
         log(n, Outcome.SENT, null, millis);
     }
 
+    /** @param claim the claim of this try, see NotificationRepository.markFailed */
     @Transactional
-    public void failed(Notification n, RuntimeException problem, long millis) {
+    public void failed(Notification n, UUID claim, RuntimeException problem, long millis) {
         String error = shorten(String.valueOf(problem.getMessage()));
-        notifications.markFailed(n.getId(), error);
+        notifications.markFailed(n.getId(), claim, error);
         log(n, problem instanceof PermanentDeliveryException ? Outcome.REJECTED : Outcome.FAILED, error, millis);
     }
 

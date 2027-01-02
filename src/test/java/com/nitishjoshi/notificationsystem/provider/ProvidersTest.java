@@ -12,13 +12,17 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
 import java.math.BigInteger;
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.interfaces.ECPrivateKey;
 import java.security.interfaces.ECPublicKey;
 import java.security.spec.ECGenParameterSpec;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.Map;
@@ -29,6 +33,7 @@ import java.util.concurrent.locks.LockSupport;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 
 /** What we really put on the wire for Resend, Twilio and the browsers' push services, caught by a small local server. */
 class ProvidersTest {
@@ -97,6 +102,30 @@ class ProvidersTest {
             assertThat(sms.send(notification(NotificationChannel.SMS, "+353871234567"))).isEqualTo("accepted without an id");
         }
         assertThat(requests).hasValue(4);
+    }
+
+    /** Java can send a POST a second time by itself when the line breaks. Twilio would take that as two texts. */
+    @Test
+    void aBrokenLineIsReportedAndNotRepeatedBehindOurBack() throws Exception {
+        AtomicInteger calls = new AtomicInteger();
+        try (ServerSocket rude = new ServerSocket(0, 5, InetAddress.getLoopbackAddress())) {
+            Thread.ofVirtual().start(() -> {
+                while (!rude.isClosed()) {
+                    try (Socket caller = rude.accept()) {
+                        caller.getInputStream().read(new byte[8192]);
+                        calls.incrementAndGet();
+                    } catch (IOException e) {
+                        return; // the test is over
+                    }
+                }
+            });
+            TwilioSmsProvider sms = new TwilioSmsProvider(new TwilioSmsProvider.Settings(
+                    "http://127.0.0.1:" + rude.getLocalPort(), "AC1", "token", "+353861111111", ""));
+
+            assertThatThrownBy(() -> sms.send(notification(NotificationChannel.SMS, "+353871234567")))
+                    .isInstanceOf(RetryableDeliveryException.class);
+            await().during(Duration.ofMillis(300)).atMost(Duration.ofSeconds(2)).until(() -> calls.get() == 1);
+        }
     }
 
     @Test

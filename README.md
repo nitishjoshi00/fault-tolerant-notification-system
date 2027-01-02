@@ -124,22 +124,23 @@ The page is plain HTML, CSS and JavaScript without a build step. Its scenes were
 | `POST /admin/channels/{channel}/requeue` | Puts back everything a channel lost |
 | `PUT /admin/channels/{channel}` | Switches a provider off or on |
 | `GET /admin/audit` | Who was moved, put back or switched |
-| `GET /actuator/prometheus` | Metrics |
+| `GET /actuator/prometheus` | Metrics: deliveries, the DLQ, how many tickets wait in the outbox and for how long, open breakers. On a server they have their own port, 9090, which isn't open to the outside |
 
 ## How it is tested
 
 Every push runs two jobs on GitHub:
 
-1. 81 tests with a real Postgres and Redis and an in-memory Kafka. A provider that keeps failing, a message that arrives twice, a consumer that dies while sending, a lost ticket, a message that has become useless during an outage, wrong codes, bad settings, and the exact requests that Resend, Twilio, Claude and the push services get. For the accounts: nobody is written to before their yes, a stop counts for a message that is already waiting, one account can't see or touch another's, a second tap sends nothing twice, and a forged webhook is refused.
+1. 86 tests with a real Postgres and Redis and an in-memory Kafka. A provider that keeps failing, a message that arrives twice, a consumer that dies while sending, a consumer that comes back after its claim has run out, a lost ticket, a message that has become useless during an outage, wrong codes, bad settings, and the exact requests that Resend, Twilio, Claude and the push services get. For the accounts: nobody is written to before their yes, a stop counts for a message that is already waiting, one account can't see or touch another's, a second tap sends nothing twice, and a forged webhook is refused.
 2. The files in `deploy/` start the whole service, and a real browser asks for a code, sends a message, switches email off, watches the DLQ, puts the message back, opens a demo account, answers an invitation and stops it again. `e2e/frames_test.py` looks at all 64 pictures of the flight and presses every button, on a laptop and a phone size. Then `e2e/kill_test.py` kills Kafka and sends 100 messages, starts it again, sends 200 more and kills the app halfway. All 300 have to arrive.
 
 The workflow "Load test" runs only when somebody starts it. 50 callers hand in 5,000 messages at the same moment, `e2e/load_test.py` measures how fast they get their 202, and then counts in Postgres that none is missing.
 
-| 30 December 2026, one GitHub machine with 4 cores for everything | |
+| 1 January 2027, one GitHub machine with 4 cores for everything | |
 |---|---|
 | Accepted | 5,000 of 5,000, all of them in Postgres |
-| Speed | 525 a second, from 50 callers |
-| Answer time | half within 81 ms, 95% within 195 ms, 99% within 266 ms |
+| Speed | 649 a second, from 50 callers |
+| Answer time | half within 71 ms, 95% within 133 ms, 99% within 179 ms |
+| Longest wait in the outbox | 380 ms. It was 2.6 seconds before the relay emptied the whole outbox in each round |
 
 This is how fast it takes messages in. How fast they go out is set by the limits of the email, text and push companies.
 

@@ -25,8 +25,8 @@ SNIPPETS = {
         "status(NotificationStatus.PENDING)": "The message itself. PENDING means that nobody has it in hand yet.",
         "writeTicket": "The ticket in the outbox table. It says: Kafka still has to hear about this one.",
     }),
-    "relay": (JAVA + "kafka/OutboxRelay.java", "@Scheduled(fixedDelayString", "^    }", "From the outbox to Kafka", {
-        "@Scheduled": "Every 200 milliseconds.",
+    "relay": (JAVA + "kafka/OutboxRelay.java", "/** Returns how many tickets", "^    }", "From the outbox to Kafka", {
+        "private int publishBatch": "Runs every 200 milliseconds, and again at once as long as a whole batch comes back.",
         "lockNextBatch": "Two copies of the app can run this at the same time. SKIP LOCKED gives them different tickets.",
         "allOf(confirmations)": "Waits until Kafka says that it has them.",
         "they stay in the outbox": "Kafka is down? Then nothing is lost, and the next round tries again.",
@@ -45,8 +45,9 @@ SNIPPETS = {
         "return 0": "Go now.",
         "return math.ceil": "Or wait this many milliseconds. Your place in the line is safe.",
     }),
-    "claim": (JAVA + "repository/NotificationRepository.java", "/** Returns 1 if this consumer may send", "int claim(", "Only one may send it", {
+    "claim": (JAVA + "repository/NotificationRepository.java", "/**\n     * Returns 1 if this consumer may send", "int claim(", "Only one may send it", {
         "set status = 'PROCESSING'": "Whoever changes the row first has it.",
+        "claimed_by = :claim": "With a name on it. A consumer that comes back too late can't give away the claim of the next one.",
         "locked_until = now()": "The claim lasts 13 seconds. If its owner dies, somebody else may take it after that.",
         "status in ('PENDING', 'RETRYING')": "The second consumer finds PROCESSING here, so its update changes 0 rows and it stops.",
         "int claim(": "1 means mine, 0 means somebody else's.",

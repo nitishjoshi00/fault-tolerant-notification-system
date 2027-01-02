@@ -54,28 +54,28 @@ window.Gate.CODE = {
  "relay": {
   "title": "From the outbox to Kafka",
   "file": "src/main/java/com/nitishjoshi/notificationsystem/kafka/OutboxRelay.java",
-  "from": 36,
-  "to": 54,
-  "code": "@Scheduled(fixedDelayString = \"${app.outbox.every-ms}\")\n@Transactional\npublic void publishWaiting() {\n    List<OutboxMessage> batch = outbox.lockNextBatch(BATCH);\n    if (batch.isEmpty()) {\n        return;\n    }\n    try {\n        CompletableFuture<?>[] confirmations = batch.stream().map(producer::send).toArray(CompletableFuture[]::new);\n        CompletableFuture.allOf(confirmations).get(5, TimeUnit.SECONDS);\n    } catch (InterruptedException e) {\n        Thread.currentThread().interrupt();\n        return;\n    } catch (Exception e) {\n        log.warn(\"Kafka did not confirm {} tickets, they stay in the outbox: {}\", batch.size(), e.toString());\n        return;\n    }\n    outbox.markPublished(batch.stream().map(OutboxMessage::getId).toList());\n}",
+  "from": 48,
+  "to": 66,
+  "code": "/** Returns how many tickets Kafka has confirmed. */\nprivate int publishBatch() {\n    List<OutboxMessage> batch = outbox.lockNextBatch(BATCH);\n    if (batch.isEmpty()) {\n        return 0;\n    }\n    try {\n        CompletableFuture<?>[] confirmations = batch.stream().map(producer::send).toArray(CompletableFuture[]::new);\n        CompletableFuture.allOf(confirmations).get(5, TimeUnit.SECONDS);\n    } catch (InterruptedException e) {\n        Thread.currentThread().interrupt();\n        return 0;\n    } catch (Exception e) {\n        log.warn(\"Kafka did not confirm {} tickets, they stay in the outbox: {}\", batch.size(), e.toString());\n        return 0;\n    }\n    outbox.markPublished(batch.stream().map(OutboxMessage::getId).toList());\n    return batch.size();\n}",
   "notes": [
    [
-    0,
-    "Every 200 milliseconds."
+    1,
+    "Runs every 200 milliseconds, and again at once as long as a whole batch comes back."
    ],
    [
-    3,
+    2,
     "Two copies of the app can run this at the same time. SKIP LOCKED gives them different tickets."
    ],
    [
-    9,
+    8,
     "Waits until Kafka says that it has them."
    ],
    [
-    14,
+    13,
     "Kafka is down? Then nothing is lost, and the next round tries again."
    ],
    [
-    17,
+    16,
     "Crossed off only after Kafka has confirmed."
    ]
   ]
@@ -134,23 +134,27 @@ window.Gate.CODE = {
   "title": "Only one may send it",
   "file": "src/main/java/com/nitishjoshi/notificationsystem/repository/NotificationRepository.java",
   "from": 22,
-  "to": 35,
-  "code": "/** Returns 1 if this consumer may send the notification, 0 if it is finished or somebody else has it. */\n@Transactional\n@Modifying(clearAutomatically = true)\n@Query(nativeQuery = true, value = \"\"\"\n        update notifications\n           set status = 'PROCESSING',\n               locked_until = now() + make_interval(secs => :claimSeconds),\n               updated_at = now()\n         where id = :id\n           and (status in ('PENDING', 'RETRYING')\n                or (status = 'PROCESSING' and locked_until < now()))\n           and (expires_at is null or expires_at > now())\n        \"\"\")\nint claim(UUID id, int claimSeconds);",
+  "to": 40,
+  "code": "/**\n * Returns 1 if this consumer may send the notification, 0 if it is finished or somebody else has it.\n *\n * @param claim a new id for every try, so that markFailed can tell whose claim it gives back\n */\n@Transactional\n@Modifying(clearAutomatically = true)\n@Query(nativeQuery = true, value = \"\"\"\n        update notifications\n           set status = 'PROCESSING',\n               claimed_by = :claim,\n               locked_until = now() + make_interval(secs => :claimSeconds),\n               updated_at = now()\n         where id = :id\n           and (status in ('PENDING', 'RETRYING')\n                or (status = 'PROCESSING' and locked_until < now()))\n           and (expires_at is null or expires_at > now())\n        \"\"\")\nint claim(UUID id, UUID claim, int claimSeconds);",
   "notes": [
    [
-    5,
+    9,
     "Whoever changes the row first has it."
    ],
    [
-    6,
+    10,
+    "With a name on it. A consumer that comes back too late can't give away the claim of the next one."
+   ],
+   [
+    11,
     "The claim lasts 13 seconds. If its owner dies, somebody else may take it after that."
    ],
    [
-    9,
+    14,
     "The second consumer finds PROCESSING here, so its update changes 0 rows and it stops."
    ],
    [
-    13,
+    18,
     "1 means mine, 0 means somebody else's."
    ]
   ]
@@ -159,8 +163,8 @@ window.Gate.CODE = {
   "title": "What a consumer does with a message",
   "file": "src/main/java/com/nitishjoshi/notificationsystem/service/DeliveryService.java",
   "from": 42,
-  "to": 74,
-  "code": "/** Throws when the send failed. Spring Kafka sees the exception and moves the message to a retry topic. */\npublic void deliver(UUID id) {\n    Notification notification = notifications.findById(id)\n            .orElseThrow(() -> new IllegalArgumentException(\"No notification with id \" + id));\n    if (isFinished(notification.getStatus())) {\n        log.info(\"Notification {} is already {}, skipping the duplicate\", id, notification.getStatus());\n        return;\n    }\n    // Before the claim, because a claim runs out and the line for a slot can be long.\n    rateLimiter.waitForTurn(notification.getChannel());\n    if (ledger.expired(notification)) {\n        log.info(\"Notification {} is too late to be of use, not sending it\", id);\n        return;\n    }\n    if (notifications.claim(id, claimSeconds) == 0) {\n        finishedOrBusy(id);\n        return;\n    }\n    long start = System.nanoTime();\n    String receipt;\n    try {\n        receivers.checkStillYes(notification);\n        receipt = router.route(notification);\n    } catch (RuntimeException e) {\n        ledger.failed(notification, e, millisSince(start));\n        if (e instanceof AddressGoneException) {\n            bounces.gone(notification, e.getMessage());\n        }\n        throw e;\n    }\n    // Outside the try: if only this write fails, the message did go out and must not be logged as a failed send.\n    ledger.sent(notification, receipt, millisSince(start));\n}",
+  "to": 75,
+  "code": "/** Throws when the send failed. Spring Kafka sees the exception and moves the message to a retry topic. */\npublic void deliver(UUID id) {\n    Notification notification = notifications.findById(id)\n            .orElseThrow(() -> new IllegalArgumentException(\"No notification with id \" + id));\n    if (isFinished(notification.getStatus())) {\n        log.info(\"Notification {} is already {}, skipping the duplicate\", id, notification.getStatus());\n        return;\n    }\n    // Before the claim, because a claim runs out and the line for a slot can be long.\n    rateLimiter.waitForTurn(notification.getChannel());\n    if (ledger.expired(notification)) {\n        log.info(\"Notification {} is too late to be of use, not sending it\", id);\n        return;\n    }\n    UUID claim = UUID.randomUUID();\n    if (notifications.claim(id, claim, claimSeconds) == 0) {\n        finishedOrBusy(id);\n        return;\n    }\n    long start = System.nanoTime();\n    String receipt;\n    try {\n        receivers.checkStillYes(notification);\n        receipt = router.route(notification);\n    } catch (RuntimeException e) {\n        ledger.failed(notification, claim, e, millisSince(start));\n        if (e instanceof AddressGoneException) {\n            bounces.gone(notification, e.getMessage());\n        }\n        throw e;\n    }\n    // Outside the try: if only this write fails, the message did go out and must not be logged as a failed send.\n    ledger.sent(notification, receipt, millisSince(start));\n}",
   "notes": [
    [
     4,
@@ -175,23 +179,23 @@ window.Gate.CODE = {
     "Is it still of use? \"Your gate has changed\" helps nobody once the plane is gone."
    ],
    [
-    14,
+    15,
     "Takes it, or finds out that somebody else has."
    ],
    [
-    21,
+    22,
     "The last look: has this person said stop while the message was waiting?"
    ],
    [
-    22,
+    23,
     "Now it goes to the email, text or push company."
    ],
    [
-    28,
+    29,
     "The exception tells Kafka to put the message on a retry topic."
    ],
    [
-    31,
+    32,
     "Written down after the company said yes. If the app dies right before this line, the message goes out twice."
    ]
   ]
@@ -261,8 +265,8 @@ window.Gate.CODE = {
  "dead": {
   "title": "Given up, and written down",
   "file": "src/main/java/com/nitishjoshi/notificationsystem/service/DeliveryLedger.java",
-  "from": 62,
-  "to": 73,
+  "from": 63,
+  "to": 74,
   "code": "/** Returns the notification if this call moved it to the DLQ, so that somebody can be told. */\n@Transactional\npublic Optional<Notification> dead(UUID id) {\n    if (notifications.markDead(id) == 0) {\n        return Optional.empty(); // it was sent after all, or it is on the DLQ already\n    }\n    Notification n = notifications.findById(id).orElseThrow();\n    audit.save(AuditEntry.builder().action(\"MOVED_TO_DLQ\").notificationId(id).detail(n.getLastError())\n            .createdAt(Instant.now()).build());\n    metrics.counter(\"notifications.dlq\", \"channel\", n.getChannel().name()).increment();\n    return Optional.of(n);\n}",
   "notes": [
    [
@@ -429,8 +433,8 @@ window.Gate.CODE = {
  "rescue": {
   "title": "Looking for the lost ones",
   "file": "src/main/java/com/nitishjoshi/notificationsystem/repository/NotificationRepository.java",
-  "from": 117,
-  "to": 129,
+  "from": 126,
+  "to": 138,
   "code": "/**\n * Unfinished, untouched for a while, and with no ticket waiting in the outbox. A long line at a slow provider\n * looks the same, which does no harm: the extra ticket finds the message already sent and is dropped.\n */\n@Query(nativeQuery = true, value = \"\"\"\n        select * from notifications n\n         where status in ('PENDING', 'PROCESSING', 'RETRYING')\n           and updated_at < now() - make_interval(mins => :minutes)\n           and not exists (select 1 from outbox o where o.notification_id = n.id and o.published_at is null)\n         order by updated_at limit :max\n           for update of n skip locked\n        \"\"\")\nList<Notification> lockStuck(int minutes, int max);",
   "notes": [
    [

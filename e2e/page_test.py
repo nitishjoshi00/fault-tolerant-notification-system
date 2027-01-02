@@ -120,7 +120,8 @@ with sync_playwright() as p:
         assert not errors, errors
         print(name, 'ok')
 
-    assert page.request.get(url + '/actuator/prometheus').status == 404, 'metrics must stay private'
+    for path in ('/actuator/prometheus', '/actuator;x/prometheus', '/actuator;x=1/health'):
+        assert page.request.get(url + path).status == 404, f'metrics must stay private: {path}'
     assert page.request.get(url + '/admin/board').status == 401
     assert browser.new_context().request.get(url + '/my/receivers').status == 401
     assert page.request.post(url + '/hooks/resend', data='{}', headers={'content-type': 'application/json'}).status == 401
