@@ -2,6 +2,14 @@
 
 Start here when work goes on. Say: "read NOTES.md in the Kafka project and continue".
 
+**For interviews:** [docs/interview.md](docs/interview.md). Say: "Ask me one question from it, wait for my answer, and mark it out of 10."
+
+## Postgres or Redis away, 2 January 2027, finished and on `main`
+
+- [x] Measured first: with Postgres away for 4 minutes, 13 of 300 good messages were on the DLQ with zero tries, and a new caller got a 500 after 30 seconds
+- [x] The consumers wait for Postgres (`kafka/DatabaseAway.java`), and callers get a 503 within 3 seconds (`controller/ApiErrors.java`)
+- [x] `e2e/kill_test.py` takes away Kafka, Redis, Postgres and the app on every push. Without the fix it finds 41 of 200 messages on the DLQ
+
 ## Code review, 1 January 2027, finished and on `main`
 
 The plan: audit and refactor, security, performance, automated tests. The page doesn't change. Nothing goes to Netlify until there are credits again.

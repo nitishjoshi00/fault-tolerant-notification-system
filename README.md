@@ -157,3 +157,5 @@ No test sends a real email, text or push. That needs keys.
 - Addresses and messages are deleted after 7 days, also the ones on the DLQ.
 - The channel switches and breakers live in memory, so each copy of the app has its own.
 - One Kafka broker and one Redis here. Surviving the loss of a broker needs three, and a second region needs MirrorMaker. [docs/scaling.md](docs/scaling.md) explains how; it isn't built.
+
+What happens when each part is down, with the test that proves it, and how AI was used: [docs/interview.md](docs/interview.md).
